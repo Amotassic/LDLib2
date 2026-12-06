@@ -2,18 +2,13 @@ package com.lowdragmc.lowdraglib2.editor.ui;
 
 import com.google.common.util.concurrent.Runnables;
 import com.lowdragmc.lowdraglib2.LDLib2;
-import com.lowdragmc.lowdraglib2.editor.keymap.EditorAction;
-import com.lowdragmc.lowdraglib2.editor.keymap.EditorActions;
-import com.lowdragmc.lowdraglib2.editor.keymap.EditorKeymapDispatcher;
-import com.lowdragmc.lowdraglib2.editor.keymap.KeyChord;
-import com.lowdragmc.lowdraglib2.editor.keymap.KeyContext;
-import com.lowdragmc.lowdraglib2.editor.keymap.Keymap;
-import com.lowdragmc.lowdraglib2.editor.keymap.KeymapCategories;
+import com.lowdragmc.lowdraglib2.editor.keymap.*;
 import com.lowdragmc.lowdraglib2.editor.project.IProject;
 import com.lowdragmc.lowdraglib2.editor.settings.AppearanceSettings;
 import com.lowdragmc.lowdraglib2.editor.settings.BehaviorSettings;
 import com.lowdragmc.lowdraglib2.editor.settings.EditorSettings;
 import com.lowdragmc.lowdraglib2.editor.settings.KeymapSettings;
+import com.lowdragmc.lowdraglib2.editor.ui.floating.FloatingViewManager;
 import com.lowdragmc.lowdraglib2.editor.ui.menu.FileMenu;
 import com.lowdragmc.lowdraglib2.editor.ui.menu.ViewMenu;
 import com.lowdragmc.lowdraglib2.editor.ui.view.HistoryView;
@@ -22,16 +17,13 @@ import com.lowdragmc.lowdraglib2.editor.ui.view.ResourceView;
 import com.lowdragmc.lowdraglib2.gui.ColorPattern;
 import com.lowdragmc.lowdraglib2.gui.texture.Icons;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
-import com.lowdragmc.lowdraglib2.editor.ui.floating.FloatingViewManager;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
-import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Menu;
 import com.lowdragmc.lowdraglib2.gui.ui.event.CommandEvents;
@@ -47,19 +39,15 @@ import lombok.Getter;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import org.appliedenergistics.yoga.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import org.appliedenergistics.yoga.YogaEdge;
+import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
-import org.jetbrains.annotations.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Deque;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -178,6 +166,13 @@ public abstract class Editor extends UIElement implements EditorHost {
      */
     @Nullable
     protected ViewContainer activeViewContainer;
+    /**
+     * Anchor ids of panes this editor removed on purpose, see {@link #removePane(SplittableWindow)}.
+     *
+     * <p>Remembered rather than inferred: a pane can be dropped by a subclass for good, and a saved
+     * layout that still names it must not put it back.
+     */
+    protected final Set<String> removedPanes = new HashSet<>();
 
     public Editor() {
         getLayout().widthPercent(100);
@@ -591,6 +586,36 @@ public abstract class Editor extends UIElement implements EditorHost {
     }
 
     /**
+     * Removes a docked pane from this editor for good: it leaves the tree, stops drawing, and no
+     * saved layout can bring it back.
+     *
+     * <p>Neither hiding the window nor detaching it is enough on its own. The window stays reachable
+     * through whichever field holds it, and the pane is remembered by its anchor id in the saved
+     * layout for this project type — so the next rebuild from that layout docks an empty pane in the
+     * same place. And an empty pane is not free: the split slot it sits in carries an explicit
+     * percentage, so it reserves a strip of the editor that draws nothing, pushes every other pane
+     * aside and leaves the splitter handles sitting in the wrong place.
+     *
+     * <p>Views still docked in the pane are handed back to {@link #placeView}'s fallbacks the next
+     * time a layout is applied; a pane removed before anything is docked in it simply goes away.
+     */
+    protected void removePane(@Nullable SplittableWindow window) {
+        if (window == null || window == rootWindow) return;
+        var anchorId = window.getAnchorId();
+        if (anchorId != null) {
+            removedPanes.add(anchorId);
+        }
+        window.setDisplay(false);
+        var parent = window.getParentWindow();
+        if (parent == null) {
+            window.removeSelf();
+        } else {
+            parent.removeSplitWindow(window);
+        }
+        refreshAnchorReferences();
+    }
+
+    /**
      * Place a view, remembering its code-supplied fallback {@link ViewContainer}.
      * If a saved layout is loaded and assigns this view (by name) to a still-existing slot,
      * the view goes there; otherwise it goes to the fallback.
@@ -728,12 +753,15 @@ public abstract class Editor extends UIElement implements EditorHost {
         collectViewsInTree(rootWindow, null, liveViews, liveViewsByName, untrackedAnchors);
 
         // Rebuild rootWindow's subtree to match the saved shape, rebinding anchor references.
+        // Only panes that are really on screen may be rebound: a saved layout naming a pane this
+        // editor no longer has would otherwise dock an empty one in its place (see dropMissingPanes).
+        var missingPanes = missingPaneAnchors();
         var anchorRegistry = new HashMap<String, SplittableWindow>();
         registerAnchor(anchorRegistry, ANCHOR_ROOT, rootWindow);
-        registerAnchor(anchorRegistry, ANCHOR_LEFT, leftWindow);
-        registerAnchor(anchorRegistry, ANCHOR_RIGHT, rightWindow);
-        registerAnchor(anchorRegistry, ANCHOR_CENTER, centerWindow);
-        registerAnchor(anchorRegistry, ANCHOR_BOTTOM, bottomWindow);
+        registerAnchor(anchorRegistry, ANCHOR_LEFT, restorablePane(ANCHOR_LEFT, leftWindow));
+        registerAnchor(anchorRegistry, ANCHOR_RIGHT, restorablePane(ANCHOR_RIGHT, rightWindow));
+        registerAnchor(anchorRegistry, ANCHOR_CENTER, restorablePane(ANCHOR_CENTER, centerWindow));
+        registerAnchor(anchorRegistry, ANCHOR_BOTTOM, restorablePane(ANCHOR_BOTTOM, bottomWindow));
 
         rootWindow.rebuildFromLayoutConfig(layout.layoutConfig(), anchorRegistry);
 
@@ -768,6 +796,10 @@ public abstract class Editor extends UIElement implements EditorHost {
             }
         }
 
+        // The saved slots are read against the shape the layout just rebuilt, which still holds the
+        // panes the editor does not have; only now can those go, so the paths above stay valid.
+        dropMissingPanes(missingPanes, placed);
+
         // Place any view that wasn't in the saved layout:
         // - via placeView-tracked fallback when available;
         // - otherwise restore into the same named anchor it was living under (best effort).
@@ -786,6 +818,82 @@ public abstract class Editor extends UIElement implements EditorHost {
         }
         rootWindow.trimEmptySplits();
         refreshAnchorReferences();
+    }
+
+    /**
+     * The anchor ids of the panes this editor does not have right now.
+     *
+     * <p>Asked of the live tree rather than of the saved layout, because that is the only place the
+     * answer exists: a pane is removed by taking its window out of the tree and hiding it — see
+     * {@link #removePane(SplittableWindow)} — while the field that used to hold it still points at
+     * the detached window.
+     */
+    private Set<String> missingPaneAnchors() {
+        var missing = new HashSet<>(removedPanes);
+        for (var entry : paneAnchors().entrySet()) {
+            var window = entry.getValue();
+            if (window == null || !entry.getKey().equals(window.getAnchorId()) || !isLivePane(window)) {
+                missing.add(entry.getKey());
+            }
+        }
+        return missing;
+    }
+
+    /** This editor's panes by anchor id, whether or not they are still docked. */
+    private Map<String, SplittableWindow> paneAnchors() {
+        var panes = new LinkedHashMap<String, SplittableWindow>();
+        panes.put(ANCHOR_LEFT, leftWindow);
+        panes.put(ANCHOR_RIGHT, rightWindow);
+        panes.put(ANCHOR_CENTER, centerWindow);
+        panes.put(ANCHOR_BOTTOM, bottomWindow);
+        return panes;
+    }
+
+    /**
+     * Whether {@code window} is docked in this editor's tree and on screen — the only state a saved
+     * layout may be rebound to. A hidden window is one the editor took out of service on purpose:
+     * restoring it would dock a pane that is not supposed to be there.
+     */
+    private boolean isLivePane(SplittableWindow window) {
+        return window.isDisplayed() && (window == rootWindow || rootWindow.isAncestorOf(window));
+    }
+
+    /** The window to offer a layout rebuild for {@code anchorId}, or {@code null} when it is gone. */
+    @Nullable
+    private SplittableWindow restorablePane(String anchorId, @Nullable SplittableWindow window) {
+        if (window == null || removedPanes.contains(anchorId) || !isLivePane(window)) return null;
+        return window;
+    }
+
+    /**
+     * Takes the panes this editor does not have back out of the tree, after a saved layout rebuilt
+     * it around them, and frees any view that was docked in one for the caller's fallback pass.
+     *
+     * <p>This is what makes {@link #removePane(SplittableWindow)} stick. Rebuilding from a layout
+     * that still names the pane docks an empty leaf in its slot, and it has to leave the tree rather
+     * than just stay hidden: the split slot carries an explicit percentage, so a hidden pane keeps
+     * reserving its strip — it draws nothing, every other pane is pushed aside by it, and the
+     * splitter handles end up positioned on a pane nobody can see.
+     */
+    private void dropMissingPanes(Set<String> missing, Set<View> placed) {
+        if (missing.isEmpty()) return;
+        for (var anchorId : missing) {
+            var window = findAnchorWindow(rootWindow, anchorId);
+            if (window == null || window == rootWindow) continue;
+            var container = window.getViewContainer();
+            if (container != null) {
+                // Out of the doomed container's slot list only: the caller re-docks the view, and
+                // addView() detaches it from whatever it is still parented to.
+                container.getAllViews().forEach(placed::remove);
+            }
+            var parent = window.getParentWindow();
+            if (parent == null) {
+                window.removeSelf();
+            } else {
+                // the same collapse closing a pane by hand does: the sibling takes over the slot
+                parent.removeSplitWindow(window);
+            }
+        }
     }
 
     /**
@@ -813,7 +921,11 @@ public abstract class Editor extends UIElement implements EditorHost {
 
     private SplittableWindow resolveVisibleAnchor(String anchorId, SplittableWindow fallback) {
         var window = findAnchorWindow(rootWindow, anchorId);
-        return window != null ? window : fallback;
+        if (window != null) return window;
+        // The pane is gone. Keeping the window the field still points at would hand callers a pane
+        // that is on no screen; the root is the honest answer, and its anchor id says it is not this
+        // pane, so anything that later tries to rebind it is refused.
+        return fallback != null && isLivePane(fallback) ? fallback : rootWindow;
     }
 
     @Nullable
@@ -1097,7 +1209,7 @@ public abstract class Editor extends UIElement implements EditorHost {
                     .setOverflowVisible(false)
                     .layout(layout -> layout.flex(1)));
             dialog.show(this.getModularUI());
-            if (dialog.buttonContainer.getChildren().getFirst() instanceof Button button) {
+            if (dialog.buttonContainer.getChildren().get(0) instanceof Button button) {
                 button.setText("ldlib.gui.editor.menu.save");
             }
             return;

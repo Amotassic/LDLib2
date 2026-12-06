@@ -1,5 +1,6 @@
 package com.lowdragmc.lowdraglib2.math;
 
+import com.lowdragmc.lowdraglib2.syncdata.IProviderAwareNBTSerializable;
 import com.lowdragmc.lowdraglib2.utils.ColorUtils;
 import lombok.Getter;
 import net.minecraft.core.HolderLookup;
@@ -7,7 +8,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -17,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-public class GradientColor implements INBTSerializable<CompoundTag> {
+public class GradientColor implements IProviderAwareNBTSerializable<CompoundTag> {
     @Getter
     protected List<Vector2f> aP;
     @Getter
@@ -44,8 +44,8 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
     }
 
     public float getAlpha(float t) {
-        var value = aP.getFirst().y;
-        var found = t < aP.getFirst().x;
+        var value = aP.get(0).y;
+        var found = t < aP.get(0).x;
         if (!found) {
             for (int i = 0; i < aP.size() - 1; i++) {
                 var s = aP.get(i);
@@ -58,7 +58,7 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
             }
         }
         if (!found) {
-            value = aP.getLast().y;
+            value = aP.get(aP.size() - 1).y;
         }
         return value;
     }
@@ -70,7 +70,7 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
     public Vector3f getRGB(float t, Vector3f dest) {
         int i = rgbSegment(t);
         if (i < 0) {
-            var key = i == BEFORE ? rgbP.getFirst() : rgbP.getLast();
+            var key = i == BEFORE ? rgbP.get(0) : rgbP.get(rgbP.size() - 1);
             return dest.set(key.y, key.z, key.w);
         }
         var s = rgbP.get(i);
@@ -90,7 +90,7 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
 
     /** The rgb key starting the segment {@code t} is in, or {@link #BEFORE} / {@link #AFTER} the keys. */
     private int rgbSegment(float t) {
-        if (t < rgbP.getFirst().x) {
+        if (t < rgbP.get(0).x) {
             return BEFORE;
         }
         for (int i = 0; i < rgbP.size() - 1; i++) {
@@ -104,7 +104,7 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
     private int rgbColor(float alpha, float t) {
         int i = rgbSegment(t);
         if (i < 0) {
-            var key = i == BEFORE ? rgbP.getFirst() : rgbP.getLast();
+            var key = i == BEFORE ? rgbP.get(0) : rgbP.get(rgbP.size() - 1);
             return ColorUtils.color(alpha, key.y, key.z, key.w);
         }
         var s = rgbP.get(i);
@@ -122,8 +122,8 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
             aP.add(new Vector2f(t, value));
             return 0;
         }
-        if (t < aP.getFirst().x) {
-            aP.addFirst(new Vector2f(t, value));
+        if (t < aP.get(0).x) {
+            aP.add(0, new Vector2f(t, value));
             return 0;
         }
         for (int i = 0; i < aP.size() - 1; i++) {
@@ -141,8 +141,8 @@ public class GradientColor implements INBTSerializable<CompoundTag> {
             rgbP.add(new Vector4f(t, r, g, b));
             return 0;
         }
-        if (t < rgbP.getFirst().x) {
-            rgbP.addFirst(new Vector4f(t, r, g, b));
+        if (t < rgbP.get(0).x) {
+            rgbP.add(0, new Vector4f(t, r, g, b));
             return 0;
         }
         for (int i = 0; i < rgbP.size() - 1; i++) {

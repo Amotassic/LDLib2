@@ -10,8 +10,8 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.Stylesheet;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -20,9 +20,9 @@ import java.util.Objects;
 /** The {@link StyleOrigin#USER} layer: above every stylesheet rule whatever its specificity, below inline values. */
 @GameTestHolder(LDLib2.MOD_ID)
 public class StyleUserLayerTest {
-    private static final ResourceLocation THEME = ResourceLocation.withDefaultNamespace("alt");
-    private static final ResourceLocation USER = ResourceLocation.withDefaultNamespace("uniform");
-    private static final ResourceLocation INLINE = ResourceLocation.withDefaultNamespace("illageralt");
+    private static final ResourceLocation THEME = new ResourceLocation("alt");
+    private static final ResourceLocation USER = new ResourceLocation("uniform");
+    private static final ResourceLocation INLINE = new ResourceLocation("illageralt");
 
     private static ModularUI attach(UIElement root) {
         var mui = new ModularUI(UI.of(root), null);

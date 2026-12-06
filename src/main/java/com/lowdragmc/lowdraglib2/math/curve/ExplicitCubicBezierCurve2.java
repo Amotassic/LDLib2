@@ -2,11 +2,12 @@ package com.lowdragmc.lowdraglib2.math.curve;
 
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.math.Interpolations;
+import com.lowdragmc.lowdraglib2.syncdata.IProviderAwareNBTSerializable;
 import lombok.EqualsAndHashCode;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
+import net.minecraft.util.Mth;
 import org.joml.Vector2f;
 
 import javax.annotation.Nonnull;
@@ -14,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @EqualsAndHashCode(callSuper = false)
-public class ExplicitCubicBezierCurve2 extends Curve<Vector2f> implements INBTSerializable<ListTag> {
+public class ExplicitCubicBezierCurve2 extends Curve<Vector2f> implements IProviderAwareNBTSerializable<ListTag> {
     public Vector2f p0, c0, c1, p1;
 
     public ExplicitCubicBezierCurve2(Vector2f start, Vector2f control1, Vector2f control2, Vector2f end) {
@@ -94,8 +95,8 @@ public class ExplicitCubicBezierCurve2 extends Curve<Vector2f> implements INBTSe
         if (dx <= 0f) {
             return p1.y;
         }
-        double left = Math.clamp((double) (c0.x - p0.x) / dx, 0.0, 1.0);
-        double right = Math.clamp((double) (c1.x - p0.x) / dx, 0.0, 1.0);
+        double left = Mth.clamp((double) (c0.x - p0.x) / dx, 0.0, 1.0);
+        double right = Mth.clamp((double) (c1.x - p0.x) / dx, 0.0, 1.0);
         double u = Math.abs(left - 1.0 / 3.0) <= 1e-6 && Math.abs(right - 2.0 / 3.0) <= 1e-6
                 ? t
                 : solveParameterForX(left, right, t);
@@ -116,8 +117,8 @@ public class ExplicitCubicBezierCurve2 extends Curve<Vector2f> implements INBTSe
         }
         float minX = Math.min(p0.x, p1.x);
         float maxX = Math.max(p0.x, p1.x);
-        double c0x = Math.clamp(c0.x, minX, maxX);
-        double c1x = Math.clamp(c1.x, minX, maxX);
+        double c0x = Mth.clamp(c0.x, minX, maxX);
+        double c1x = Mth.clamp(c1.x, minX, maxX);
         List<Vector2f> points = new ArrayList<>(size);
         for (int i = 0; i < size; i++) {
             double u = (double) i / (size - 1);
