@@ -8,16 +8,12 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
+import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.ShaderInstance;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.GlStateBackup;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -27,11 +23,7 @@ import org.lwjgl.system.MemoryUtil;
 
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.function.Consumer;
 
 /**
@@ -197,17 +189,18 @@ public final class UIDrawBatcher {
     }
 
     /**
-     * Records {@code type.draw(mesh)} instead of drawing it. Returns {@code false} when the draw has to happen
-     * now, in which case everything recorded before it has already been replayed.
+     * Records a {@code RenderType#end} draw instead of drawing it. Returns {@code false} when the draw has to
+     * happen now, in which case everything recorded before it has already been replayed and the caller still owns
+     * {@code mesh} (it has not been released).
      */
-    public static boolean tryRecord(RenderType type, MeshData mesh) {
+    public static boolean tryRecord(RenderType type, BufferBuilder.RenderedBuffer mesh) {
         if (!recording || busy) return false;
         var drawState = mesh.drawState();
         var format = drawState.format();
         var mode = drawState.mode();
         int vertexCount = drawState.vertexCount();
         if (!BatchableRenderTypes.isBatchable(type) || format != type.format() || mode != type.mode()
-                || !format.contains(VertexFormatElement.POSITION) || !supported(mode, vertexCount)
+                || !hasElement(format, DefaultVertexFormat.ELEMENT_POSITION) || !supported(mode, vertexCount)
                 || !orthographic(RenderSystem.getProjectionMatrix())) {
             barrier();
             return false;
@@ -225,14 +218,17 @@ public final class UIDrawBatcher {
             }
         } finally {
             busy = false;
-            mesh.close();
+            mesh.release();
         }
         return true;
     }
 
-    private static void record(RenderType type, MeshData mesh, VertexFormat format, VertexFormat.Mode mode,
+    private static void record(RenderType type, BufferBuilder.RenderedBuffer mesh, VertexFormat format,
+                               VertexFormat.Mode mode,
                                int vertexCount) {
-        long src = MemoryUtil.memAddress(mesh.vertexBuffer());
+        var vertexBuffer = mesh.vertexBuffer();
+        vertexBuffer.rewind();
+        long src = MemoryUtil.memAddress(vertexBuffer);
         int stride = format.getVertexSize();
         var state = place(type, BatchState.capture(), src, format, mode, vertexCount);
         if (state == null) return;
@@ -267,6 +263,16 @@ public final class UIDrawBatcher {
             case TRIANGLE_STRIP, TRIANGLE_FAN -> true;
             default -> false;
         };
+    }
+
+    static boolean hasElement(VertexFormat format, VertexFormatElement element) {
+        return format.getElements().contains(element);
+    }
+
+    static int offsetOf(VertexFormat format, VertexFormatElement element) {
+        int index = format.getElements().indexOf(element);
+        if (index < 0) throw new IllegalArgumentException(element + " is not in " + format);
+        return format.getOffset(index);
     }
 
     /**
@@ -326,7 +332,7 @@ public final class UIDrawBatcher {
         int stride = format.getVertexSize();
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY, minZ = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY, maxZ = Float.NEGATIVE_INFINITY;
-        long p = src + format.getOffset(VertexFormatElement.POSITION);
+        long p = src + offsetOf(format, DefaultVertexFormat.ELEMENT_POSITION);
         for (int i = 0; i < vertexCount; i++, p += stride) {
             float x = MemoryUtil.memGetFloat(p), y = MemoryUtil.memGetFloat(p + 4), z = MemoryUtil.memGetFloat(p + 8);
             if (x < minX) minX = x;
@@ -375,14 +381,16 @@ public final class UIDrawBatcher {
      * written in their sorted order, strips and fans are unrolled into the triangles GL would have drawn,
      * with the same winding and provoking vertex.
      */
-    private static VertexFormat.Mode copyVertices(FormatBuffer buffer, VertexFormat.Mode mode, MeshData mesh,
+    private static VertexFormat.Mode copyVertices(FormatBuffer buffer, VertexFormat.Mode mode,
+                                                  BufferBuilder.RenderedBuffer mesh,
                                                   long src, int stride, int vertexCount) {
         switch (mode) {
             case QUADS -> {
-                var indices = mesh.indexBuffer();
-                if (indices == null) {
+                if (mesh.drawState().sequentialIndex()) {
                     MemoryUtil.memCopy(src, buffer.reserve(vertexCount * stride), (long) vertexCount * stride);
                 } else {
+                    var indices = mesh.indexBuffer();
+                    indices.rewind();
                     int quads = vertexCount / 4;
                     int quadBytes = stride * 4;
                     long dst = buffer.reserve(quads * quadBytes);
@@ -513,7 +521,30 @@ public final class UIDrawBatcher {
         type.setupRenderState();
         var shader = RenderSystem.getShader();
         if (shader != null) {
-            shader.setDefaultUniforms(mode, state.modelView, state.projection, window);
+            for (int i = 0; i < 12; i++) {
+                shader.setSampler("Sampler" + i, RenderSystem.getShaderTexture(i));
+            }
+            if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(state.modelView);
+            if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(state.projection);
+            if (shader.INVERSE_VIEW_ROTATION_MATRIX != null) {
+                shader.INVERSE_VIEW_ROTATION_MATRIX.set(RenderSystem.getInverseViewRotationMatrix());
+            }
+            if (shader.COLOR_MODULATOR != null) shader.COLOR_MODULATOR.set(RenderSystem.getShaderColor());
+            if (shader.GLINT_ALPHA != null) shader.GLINT_ALPHA.set(RenderSystem.getShaderGlintAlpha());
+            if (shader.FOG_START != null) shader.FOG_START.set(RenderSystem.getShaderFogStart());
+            if (shader.FOG_END != null) shader.FOG_END.set(RenderSystem.getShaderFogEnd());
+            if (shader.FOG_COLOR != null) shader.FOG_COLOR.set(RenderSystem.getShaderFogColor());
+            if (shader.FOG_SHAPE != null) shader.FOG_SHAPE.set(RenderSystem.getShaderFogShape().getIndex());
+            if (shader.TEXTURE_MATRIX != null) shader.TEXTURE_MATRIX.set(RenderSystem.getTextureMatrix());
+            if (shader.GAME_TIME != null) shader.GAME_TIME.set(RenderSystem.getShaderGameTime());
+            if (shader.SCREEN_SIZE != null) {
+                shader.SCREEN_SIZE.set((float) window.getWidth(), (float) window.getHeight());
+            }
+            if (shader.LINE_WIDTH != null
+                    && (mode == VertexFormat.Mode.LINES || mode == VertexFormat.Mode.LINE_STRIP)) {
+                shader.LINE_WIDTH.set(RenderSystem.getShaderLineWidth());
+            }
+            RenderSystem.setupShaderLights(shader);
             shader.apply();
             if (GlTracker.vertexArray != buffer.vao) GlStateManager._glBindVertexArray(buffer.vao);
             var indices = RenderSystem.getSequentialBuffer(mode);
@@ -578,13 +609,13 @@ public final class UIDrawBatcher {
         @Override
         public float getFloat(int vertex, VertexFormatElement element, int component) {
             checkValid();
-            if (!format.contains(element)) throw new IllegalArgumentException(element + " is not in " + format);
-            if (element.type() != VertexFormatElement.Type.FLOAT) {
+            if (!hasElement(format, element)) throw new IllegalArgumentException(element + " is not in " + format);
+            if (element.getType() != VertexFormatElement.Type.FLOAT) {
                 throw new IllegalArgumentException(element + " is not made of floats");
             }
             Objects.checkIndex(vertex, vertexCount);
-            Objects.checkIndex(component, element.count());
-            return MemoryUtil.memGetFloat(src + (long) vertex * format.getVertexSize() + format.getOffset(element)
+            Objects.checkIndex(component, element.getCount());
+            return MemoryUtil.memGetFloat(src + (long) vertex * format.getVertexSize() + offsetOf(format, element)
                     + 4L * component);
         }
 
@@ -666,7 +697,7 @@ public final class UIDrawBatcher {
                 for (int i = 0; i < elements.size(); i++) {
                     var element = elements.get(i);
                     GlStateManager._enableVertexAttribArray(i);
-                    element.setupBufferState(i, format.getOffset(element), stride);
+                    element.setupBufferState(i, format.getOffset(i), stride);
                 }
             } else {
                 GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, vbo);
@@ -711,7 +742,7 @@ public final class UIDrawBatcher {
         int arrayBuffer;
 
         void capture() {
-            GlStateManager._backupGlState(gl);
+            gl.capture();
             blendEquation = GlTracker.blendEquation;
             polygonMode = GlTracker.polygonMode;
             GlTracker.ensureScissorBox();
@@ -734,7 +765,7 @@ public final class UIDrawBatcher {
         }
 
         void restore() {
-            GlStateManager._restoreGlState(gl);
+            gl.apply();
             if (GlTracker.blendEquation != blendEquation) GlStateManager._blendEquation(blendEquation);
             if (GlTracker.polygonMode != polygonMode) GlStateManager._polygonMode(1032, polygonMode);
             GlTracker.scissorBox(scissorX, scissorY, scissorW, scissorH);

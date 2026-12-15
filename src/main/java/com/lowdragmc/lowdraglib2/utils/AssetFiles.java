@@ -8,12 +8,7 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.BufferedInputStream;
-import java.io.DataInputStream;
-import java.io.File;
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.io.InputStream;
+import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -233,7 +228,7 @@ public final class AssetFiles {
         }
         if (!isFile(file)) return null;
         try (var in = new DataInputStream(new BufferedInputStream(open(file)))) {
-            return NbtIo.read(in, NbtAccounter.unlimitedHeap());
+            return NbtIo.read(in, NbtAccounter.UNLIMITED);
         }
     }
 

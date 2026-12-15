@@ -5,7 +5,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.DrawVertices;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIBatching;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
 import net.minecraft.client.renderer.RenderType;
 
 import java.util.ArrayList;
@@ -78,9 +77,9 @@ final class ThirdPartyRenderTypes extends RenderType {
         float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
         for (int v = 0; v < count; v++) {
-            float x = draw.getFloat(v, VertexFormatElement.POSITION, 0);
-            float y = draw.getFloat(v, VertexFormatElement.POSITION, 1);
-            float z = draw.getFloat(v, VertexFormatElement.POSITION, 2);
+            float x = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 0);
+            float y = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 1);
+            float z = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 2);
             float wx = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
             float wy = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
             minX = Math.min(minX, wx);
@@ -95,13 +94,13 @@ final class ThirdPartyRenderTypes extends RenderType {
                 "vertexBounds [%s, %s, %s, %s] vs positions [%s, %s, %s, %s]".formatted(bounds[0], bounds[1],
                         bounds[2], bounds[3], minX, minY, maxX, maxY));
 
-        expectThrows(IllegalArgumentException.class, () -> draw.getFloat(0, VertexFormatElement.UV0, 0),
+        expectThrows(IllegalArgumentException.class, () -> draw.getFloat(0, DefaultVertexFormat.ELEMENT_UV0, 0),
                 "an element the format lacks");
-        expectThrows(IllegalArgumentException.class, () -> draw.getFloat(0, VertexFormatElement.COLOR, 0),
+        expectThrows(IllegalArgumentException.class, () -> draw.getFloat(0, DefaultVertexFormat.ELEMENT_COLOR, 0),
                 "an element made of bytes");
-        expectThrows(IndexOutOfBoundsException.class, () -> draw.getFloat(count, VertexFormatElement.POSITION, 0),
+        expectThrows(IndexOutOfBoundsException.class, () -> draw.getFloat(count, DefaultVertexFormat.ELEMENT_POSITION, 0),
                 "a vertex past the end");
-        expectThrows(IndexOutOfBoundsException.class, () -> draw.getFloat(0, VertexFormatElement.POSITION, 3),
+        expectThrows(IndexOutOfBoundsException.class, () -> draw.getFloat(0, DefaultVertexFormat.ELEMENT_POSITION, 3),
                 "a component past the element");
     }
 

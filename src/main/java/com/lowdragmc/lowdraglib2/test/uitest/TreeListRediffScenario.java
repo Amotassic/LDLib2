@@ -15,13 +15,7 @@ import com.lowdragmc.lowdraglib2.uitest.TestContext;
 import com.lowdragmc.lowdraglib2.uitest.UIScenario;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * A {@link TreeList} follows a model that changes under it: with the root flattened the top rows follow the root's
@@ -105,13 +99,13 @@ public class TreeListRediffScenario implements UIScenario {
 
                 .group("a re-diff keeps the selection of the rows that stay", g -> g
                         .step("open A, select A1", ctx -> {
-                            var a = model(ctx).children.getFirst();
+                            var a = model(ctx).children.get(0);
                             tree(ctx).expandNode(a);
-                            tree(ctx).setSelected(Set.of(a.children.getFirst()), false);
+                            tree(ctx).setSelected(Set.of(a.children.get(0)), false);
                             ctx.put(NOTIFIED, new int[1]);
                         })
                         .frames(3)
-                        .step("add A2 beside A1", ctx -> model(ctx).children.getFirst().add("A2"))
+                        .step("add A2 beside A1", ctx -> model(ctx).children.get(0).add("A2"))
                         .frames(3)
                         .check("A2's row is there", ctx -> ctx.exists("#row_A2"))
                         .check("A1 is still selected", ctx -> selectedKeys(ctx).equals(List.of("A1")))
@@ -128,7 +122,7 @@ public class TreeListRediffScenario implements UIScenario {
                         .check("A1 and B are still selected", ctx -> selectedKeys(ctx).equals(List.of("A1", "B"))))
 
                 .group("a re-diff drops the selection of the rows that went", g -> g
-                        .step("take A1 away", ctx -> model(ctx).children.getFirst().children.removeFirst())
+                        .step("take A1 away", ctx -> model(ctx).children.get(0).children.remove(0))
                         .frames(3)
                         .check("its row is gone", ctx -> !ctx.exists("#row_A1"))
                         .check("only B is selected", ctx -> selectedKeys(ctx).equals(List.of("B")))
@@ -159,8 +153,8 @@ public class TreeListRediffScenario implements UIScenario {
                         })
                         .step("add S first and drop P1a in one tick", ctx -> {
                             var model = nestedModel(ctx);
-                            model.children.addFirst(new Node(model, "S"));
-                            node(ctx, "P1").children.removeFirst();
+                            model.children.add(0, new Node(model, "S"));
+                            node(ctx, "P1").children.remove(0);
                             tick(ctx);
                             expectRows(ctx, List.of("n", "S", "P", "P2", "P1", "P1b", "P1c", "Q", "R"));
                         }))

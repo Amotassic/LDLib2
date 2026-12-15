@@ -201,6 +201,7 @@
   "ldlib.gui.editor.tips.remove_item": "移除条目",
   "ldlib.gui.editor.tips.remove_tag": "移除标签",
   "ldlib.gui.editor.tips.drag_item": "按住拖动以重新排序",
+  "ldlib.gui.editor.tips.edit_as_text": "以文本编辑整个列表，每行一条",
   "ldlib.gui.editor.tips.corner_size。0": "设置该纹理的边框(九宫格)大小。",
   "ldlib.gui.editor.tips.corner_size。1": "该纹理的边框部分不会受到缩放拉伸的影响。",
   "ldlib.gui.editor.tips.image_size": "图像的原始尺寸。（我知道这有点烦人，为什么不自动读取？）",

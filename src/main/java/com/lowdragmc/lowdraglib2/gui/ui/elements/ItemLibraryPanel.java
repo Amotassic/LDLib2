@@ -5,11 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.texture.DynamicTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.Icons;
 import com.lowdragmc.lowdraglib2.gui.ui.Style;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollDisplay;
-import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode;
-import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Transform2D;
-import com.lowdragmc.lowdraglib2.gui.ui.data.Vertical;
+import com.lowdragmc.lowdraglib2.gui.ui.data.*;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
@@ -27,11 +23,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2f;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -281,7 +273,8 @@ public class ItemLibraryPanel<T extends ILibraryItem> extends UIElement {
                     .setDragTexture(- width / 2f, -height / 2f, width, height);
         });
         resizeButton.addEventListener(UIEvents.DRAG_SOURCE_UPDATE, e -> {
-            if (e.dragHandler.draggingObject instanceof DragResize(var oSize)) {
+            if (e.dragHandler.draggingObject instanceof DragResize dragResize) {
+                var oSize = dragResize.originalSize();
                 var normalSizeOffset = getLocalMouseNormal(e.x - e.dragStartX, e.y - e.dragStartY);
                 // Live resize — width/height are data-driven and must outrank stylesheet defaults.
                 Style.importantPipeline(getLayout(), l -> l
@@ -452,9 +445,10 @@ public class ItemLibraryPanel<T extends ILibraryItem> extends UIElement {
     }
 
     private void onDescriptionEdgeDragUpdate(UIEvent e) {
-        if (!(e.dragHandler.draggingObject instanceof DragDescriptionResize(var startWidth, var onRight))) return;
+        if (!(e.dragHandler.draggingObject instanceof DragDescriptionResize resize)) return;
         var mui = getModularUI();
         if (mui == null) return;
+        var startWidth = resize.startWidth(); var onRight = resize.onRight();
         var dx = descriptionPanel.getLocalMouseNormal(e.x - e.dragStartX, e.y - e.dragStartY).x;
         // the room left on its side of the library, bar included, so nothing runs off screen
         var room = (onRight ? mui.getScreenWidth() - getPositionX() - getSizeWidth() : getPositionX())

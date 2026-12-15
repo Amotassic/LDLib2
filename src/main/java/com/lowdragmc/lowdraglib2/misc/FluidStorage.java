@@ -4,12 +4,10 @@ import com.google.common.util.concurrent.Runnables;
 import com.lowdragmc.lowdraglib2.syncdata.IContentChangeAware;
 import lombok.Getter;
 import lombok.Setter;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.neoforged.neoforge.common.util.INBTSerializable;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import org.jetbrains.annotations.NotNull;
+import net.minecraftforge.common.util.INBTSerializable;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
 
 import java.util.function.Predicate;
 
@@ -51,20 +49,20 @@ public class FluidStorage extends FluidTank implements INBTSerializable<Compound
     }
 
     @Override
-    public CompoundTag serializeNBT(@NotNull HolderLookup.Provider provider) {
+    public CompoundTag serializeNBT() {
         var tag = new CompoundTag();
         if (!fluid.isEmpty()) {
-            tag.put("fluid", fluid.save(provider));
+            tag.put("fluid", fluid.writeToNBT(new CompoundTag()));
         }
         tag.putInt("capacity", capacity);
         return tag;
     }
 
     @Override
-    public void deserializeNBT(@NotNull HolderLookup.Provider provider, CompoundTag nbt) {
+    public void deserializeNBT(CompoundTag nbt) {
         capacity = nbt.getInt("capacity");
         if (nbt.contains("fluid")) {
-            setFluid(FluidStack.parseOptional(provider, nbt.getCompound("fluid")));
+            setFluid(FluidStack.loadFluidStackFromNBT(nbt.getCompound("fluid")));
         } else {
             setFluid(FluidStack.EMPTY);
         }

@@ -8,11 +8,7 @@ import com.lowdragmc.lowdraglib2.editor.ui.EditorWindow;
 import com.lowdragmc.lowdraglib2.gui.LDLibFonts;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.CodeEditor;
 import com.lowdragmc.lowdraglib2.gui.ui.style.PropertyRegistry;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StyleOrigin;
@@ -45,8 +41,8 @@ import java.util.function.Consumer;
 public class EditorCustomFontScenario implements UIScenario {
 
     private static final ResourceLocation WINDOW_ID = LDLib2.id("uitest_editor_custom_font");
-    private static final ResourceLocation UNIFORM = ResourceLocation.withDefaultNamespace("uniform");
-    private static final ResourceLocation DEFAULT = ResourceLocation.withDefaultNamespace("default");
+    private static final ResourceLocation UNIFORM = new ResourceLocation("uniform");
+    private static final ResourceLocation DEFAULT = new ResourceLocation("default");
 
     private static final String WINDOW = "editor_window";
     private static final String THEME_FONTS = "theme_fonts";
@@ -251,7 +247,7 @@ public class EditorCustomFontScenario implements UIScenario {
                 .toList();
         var off = texts.stream().filter(text -> !font.equals(fontOf(text))).toList();
         ctx.log("%d texts, %d not in %s%s".formatted(texts.size(), off.size(), font,
-                off.isEmpty() ? "" : ", first: " + off.getFirst().getElementName() + " " + fontOf(off.getFirst())));
+                off.isEmpty() ? "" : ", first: " + off.get(0).getElementName() + " " + fontOf(off.get(0))));
         return texts.size() > 10 && off.isEmpty();
     }
 
@@ -294,12 +290,10 @@ public class EditorCustomFontScenario implements UIScenario {
 
     @Nullable
     private static ResourceLocation fontOf(UIElement element) {
-        return switch (element) {
-            case TextElement text -> text.getTextStyle().font();
-            case TextField field -> field.getTextFieldStyle().font();
-            case TextArea area -> area.getTextAreaStyle().font();
-            default -> null;
-        };
+        if (element instanceof TextElement text) return text.getTextStyle().font();
+        if (element instanceof TextField field) return field.getTextFieldStyle().font();
+        if (element instanceof TextArea area) return area.getTextAreaStyle().font();
+        return null;
     }
 
     @Nullable

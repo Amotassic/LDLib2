@@ -3,9 +3,8 @@ package com.lowdragmc.lowdraglib2.gui.ui.rendering.batch;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.GlStateBackup;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 
@@ -52,7 +51,7 @@ final class BatchState {
      */
     static BatchState capture() {
         var p = PROBE;
-        GlStateManager._backupGlState(p.gl);
+        p.gl.capture();
         p.blendEquation = GlTracker.blendEquation;
         p.polygonMode = GlTracker.polygonMode;
         if (p.gl.scissorEnabled) {
@@ -147,6 +146,7 @@ final class BatchState {
         g.stencilFail = s.stencilFail;
         g.stencilZFail = s.stencilZFail;
         g.stencilZPass = s.stencilZPass;
+        g.stencilEnabled = s.stencilEnabled;
         g.scissorEnabled = s.scissorEnabled;
         g.colorMaskRed = s.colorMaskRed;
         g.colorMaskGreen = s.colorMaskGreen;
@@ -188,7 +188,7 @@ final class BatchState {
      * unchanged state costs no GL call.
      */
     void apply() {
-        GlStateManager._restoreGlState(gl);
+        gl.apply();
         if (GlTracker.blendEquation != blendEquation) GlStateManager._blendEquation(blendEquation);
         if (GlTracker.polygonMode != polygonMode) GlStateManager._polygonMode(1032, polygonMode);
         if (gl.scissorEnabled) GlTracker.scissorBox(scissorX, scissorY, scissorW, scissorH);
@@ -225,6 +225,7 @@ final class BatchState {
                 && a.stencilFuncFunc == b.stencilFuncFunc && a.stencilFuncRef == b.stencilFuncRef
                 && a.stencilFuncMask == b.stencilFuncMask && a.stencilMask == b.stencilMask
                 && a.stencilFail == b.stencilFail && a.stencilZFail == b.stencilZFail && a.stencilZPass == b.stencilZPass
+                && a.stencilEnabled == b.stencilEnabled
                 && a.scissorEnabled == b.scissorEnabled
                 && a.colorMaskRed == b.colorMaskRed && a.colorMaskGreen == b.colorMaskGreen
                 && a.colorMaskBlue == b.colorMaskBlue && a.colorMaskAlpha == b.colorMaskAlpha

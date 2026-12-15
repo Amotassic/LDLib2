@@ -11,8 +11,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.io.File;
 import java.io.IOException;
@@ -48,7 +48,7 @@ public class AssetFilesTest {
             helper.assertTrue(AssetFiles.holdsPacked(folder) && AssetFiles.holdsPacked(folder.getParentFile()),
                     "Its folders do not hold it");
             var listed = entriesOf(folder, file);
-            helper.assertTrue(listed.size() == 1 && listed.getFirst().packed() && listed.getFirst().regularFile(),
+            helper.assertTrue(listed.size() == 1 && listed.get(0).packed() && listed.get(0).regularFile(),
                     "Listed as " + listed);
             var tag = AssetFiles.readNbt(file);
             helper.assertTrue(tag != null && !tag.isEmpty(), "Not read");
@@ -77,11 +77,11 @@ public class AssetFilesTest {
             var own = new CompoundTag();
             own.putString("type", "mine");
             Files.createDirectories(folder.toPath());
-            NbtIo.write(own, file.toPath());
+            NbtIo.write(own, file);
             helper.assertFalse(AssetFiles.isPacked(file) || AssetFiles.isReadOnly(file), "The game folder's is read-only");
             helper.assertTrue(own.equals(AssetFiles.readNbt(file)), "The mod's is read over the game folder's");
             var listed = entriesOf(folder, file);
-            helper.assertTrue(listed.size() == 1 && !listed.getFirst().packed(), "Listed as " + listed);
+            helper.assertTrue(listed.size() == 1 && !listed.get(0).packed(), "Listed as " + listed);
             helper.assertTrue(AssetFiles.holdsPacked(folder), "The folder no longer holds the mod's other files");
 
             Files.delete(file.toPath());

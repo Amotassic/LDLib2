@@ -8,7 +8,7 @@ import com.lowdragmc.lowdraglib2.uitest.ScenarioOptions;
 import com.lowdragmc.lowdraglib2.uitest.UIScenario;
 import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
-import net.neoforged.fml.ModList;
+import net.minecraftforge.fml.ModList;
 
 import java.nio.file.Files;
 
@@ -31,7 +31,7 @@ public class UIBatchingShaderPackScenario implements UIScenario {
         options.tags("rendering", "visual")
                 .defaultSettleMs(0)
                 .defaultTimeoutMs(60_000)
-                .skipUnless(ModList.get().isLoaded("iris") && ShaderPacks.selectedPackPresent(),
+                .skipUnless(ModList.get().isLoaded(Iris.MODID) && ShaderPacks.selectedPackPresent(),
                         "needs Iris, with the shader pack selected in its config present under shaderpacks/");
     }
 

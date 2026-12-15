@@ -10,6 +10,8 @@ import net.minecraft.server.packs.resources.ResourceManager;
 
 import javax.annotation.Nonnull;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -29,12 +31,12 @@ public final class ResourceHelper {
     }
 
     public static boolean isTextureExist(@Nonnull ResourceLocation location) {
-        var textureLocation = ResourceLocation.fromNamespaceAndPath(location.getNamespace(), "textures/%s.png".formatted(location.getPath()));
+        var textureLocation = new ResourceLocation(location.getNamespace(), "textures/%s.png".formatted(location.getPath()));
         return isResourceExist(textureLocation) || isResourceExistRaw(textureLocation);
     }
 
     public static boolean isModelExist(@Nonnull ResourceLocation location) {
-        var modelLocation = ResourceLocation.fromNamespaceAndPath(location.getNamespace(), "models/%s.json".formatted(location.getPath()));
+        var modelLocation = new ResourceLocation(location.getNamespace(), "models/%s.json".formatted(location.getPath()));
         return isResourceExist(modelLocation) || isResourceExistRaw(modelLocation);
     }
 
@@ -53,6 +55,8 @@ public final class ResourceHelper {
      * overrides it. ({@link ResourceManager#listPacks} runs the other way, lowest first.)
      */
     public static List<PackResources> packsTopFirst(ResourceManager manager) {
-        return manager.listPacks().toList().reversed();
+        var packs = new ArrayList<PackResources>(manager.listPacks().toList());
+        Collections.reverse(packs);
+        return packs;
     }
 }

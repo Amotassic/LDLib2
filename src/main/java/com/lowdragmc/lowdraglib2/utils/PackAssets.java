@@ -1,5 +1,6 @@
 package com.lowdragmc.lowdraglib2.utils;
 
+import com.google.common.collect.Lists;
 import com.lowdragmc.lowdraglib2.LDLib2;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
@@ -7,29 +8,16 @@ import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.VanillaPackResources;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforgespi.language.IModFileInfo;
+import net.minecraftforge.fml.ModList;
+import net.minecraftforge.forgespi.language.IModFileInfo;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -146,7 +134,7 @@ public final class PackAssets {
         if (!isPlain(path)) return null;
         var location = ResourceLocation.tryBuild(namespace, path);
         var pack = location == null ? null : packOf(location);
-        if (pack != null) return pack.location().title().getString();
+        if (pack != null) return pack.packId();
         var root = rootHolding(namespace, path);
         return root == null ? null : root.source();
     }
@@ -226,7 +214,7 @@ public final class PackAssets {
 
     private static synchronized Map<String, List<PackResources>> workOutPacks(ResourceManager manager) {
         var topFirst = ResourceHelper.packsTopFirst(manager);
-        var top = topFirst.isEmpty() ? null : topFirst.getFirst();
+        var top = topFirst.isEmpty() ? null : topFirst.get(0);
         var known = packs;
         if (known != null && known.manager() == manager && known.top() == top) return known.byNamespace();
         var byNamespace = new HashMap<String, List<PackResources>>();
@@ -347,7 +335,7 @@ public final class PackAssets {
         }
         var walked = new LinkedHashMap<String, Namespace>();
         roots.forEach((namespace, where) -> walked.put(namespace,
-                new Namespace(List.copyOf(where.reversed()), Set.copyOf(suffixes.get(namespace)))));
+                new Namespace(List.copyOf(Lists.reverse(where)), Set.copyOf(suffixes.get(namespace)))));
         known = Collections.unmodifiableMap(walked);
         jars = known;
         LDLib2.LOGGER.info("Listed the assets of {} namespaces in the mods' jars in {} ms", walked.size(),

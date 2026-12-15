@@ -1,6 +1,20 @@
 {
     "vertex": "ldlib2:sprite_blit_batched",
     "fragment": "ldlib2:sprite_blit_batched",
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha",
+        "srcalpha": "1",
+        "dstalpha": "1-srcalpha"
+    },
+    "attributes": [
+        "Position",
+        "UV0",
+        "Color",
+        "UVBounds",
+        "WrapMode"
+    ],
     "samplers": [
         { "name": "Sampler0" }
     ],

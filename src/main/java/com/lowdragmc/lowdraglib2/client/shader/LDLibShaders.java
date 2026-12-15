@@ -1,18 +1,22 @@
 package com.lowdragmc.lowdraglib2.client.shader;
 
+import com.google.common.collect.ImmutableMap;
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.client.shader.management.Shader;
+import com.lowdragmc.lowdraglib2.core.mixins.accessor.ProgramTypeAccessor;
 import com.mojang.blaze3d.shaders.Program;
+import com.mojang.blaze3d.vertex.BufferVertexConsumer;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import lombok.Getter;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 import org.lwjgl.opengl.GL;
+import org.lwjgl.opengl.GL32;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -21,14 +25,39 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import static com.mojang.blaze3d.vertex.VertexFormatElement.POSITION;
-
 @OnlyIn(Dist.CLIENT)
 public class LDLibShaders {
 	public static final Pattern REGEX_VERSION = Pattern.compile(
 			"(#(?:/\\*(?:[^*]|\\*+[^*/])*\\*+/|\\h)*version(?:/\\*(?:[^*]|\\*+[^*/])*\\*+/|\\h)*(\\d+))\\b"
 	);
-	public static Program.Type GEOMETRY_TYPE;
+	/**
+	 * The geometry shader stage. 1.20.1's {@code Program.Type} only declares vertex and fragment, so a third enum
+	 * constant is constructed through the (synthetic) enum constructor and used for shader programs that name a
+	 * {@code "geometry"} stage in their JSON.
+	 */
+	public static final Program.Type GEOMETRY_TYPE = ProgramTypeAccessor.ldlib2$createProgramType(
+			"GEOMETRY", Program.Type.values().length, "geometry", ".gsh", GL32.GL_GEOMETRY_SHADER);
+
+	/**
+	 * Writes the additional per-vertex UV-channel elements after position/UV0/color have been written for the
+	 * current vertex. 1.20.1 requires every extra attribute other than COLOR/NORMAL/PADDING to use the UV usage,
+	 * with distinct UV indices; the values are written in format element order and each element is advanced.
+	 */
+	public static void writeExtraUvFloats(BufferVertexConsumer buffer, float... values) {
+		var valueOffset = 0;
+		while (valueOffset < values.length && buffer.currentElement().getUsage() == VertexFormatElement.Usage.UV) {
+			var element = buffer.currentElement();
+			int count = element.getCount();
+			if (element.getType() != VertexFormatElement.Type.FLOAT || valueOffset + count > values.length) {
+				throw new IllegalArgumentException("Unexpected extra-UV vertex element " + element);
+			}
+			for (int i = 0; i < count; i++) buffer.putFloat(i * Float.BYTES, values[valueOffset++]);
+			buffer.nextElement();
+		}
+		if (valueOffset != values.length) {
+			throw new IllegalArgumentException("Expected " + valueOffset + " extra-UV floats, got " + values.length);
+		}
+	}
 
 	private static final List<Runnable> reloadListeners = new ArrayList<>();
 	public static Shader IMAGE_F;
@@ -73,7 +102,7 @@ public class LDLibShaders {
 	}
 
 	public static Shader load(Shader.ShaderType shaderType, ResourceLocation resourceLocation) {
-		return CACHE.computeIfAbsent(ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), "shaders/" + resourceLocation.getPath() + shaderType.shaderExtension), key -> {
+		return CACHE.computeIfAbsent(new ResourceLocation(resourceLocation.getNamespace(), "shaders/" + resourceLocation.getPath() + shaderType.shaderExtension), key -> {
 			try {
 				Shader shader = Shader.loadShader(shaderType, key);
 				LDLib2.LOGGER.debug("load shader {} resource {} success", shaderType, resourceLocation);
@@ -116,35 +145,36 @@ public class LDLibShaders {
 	/**
 	 * the vertex format for HSB color, three four of float
 	 */
-	public static final VertexFormatElement HSB_Alpha = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 4);
-	public static final VertexFormatElement AA = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 1);
+	public static final VertexFormatElement HSB_Alpha = new VertexFormatElement(0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 4);
+	public static final VertexFormatElement AA = new VertexFormatElement(0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 1);
 
-	public static VertexFormat HSB_VERTEX_FORMAT = VertexFormat.builder()
-			.add("Position", POSITION)
-			.add("HSB_ALPHA", HSB_Alpha)
-			.build();
+	public static VertexFormat HSB_VERTEX_FORMAT = new VertexFormat(ImmutableMap.<String, VertexFormatElement>builder()
+			.put("Position", DefaultVertexFormat.ELEMENT_POSITION)
+			.put("HSB_ALPHA", HSB_Alpha)
+			.build());
 
     /**
      * Per-vertex parameters of {@link LDLibRenderTypes#sdfRect()}: fill color, border color, corner radii, and
      * (half width, half height, border width). They carry what the immediate SDF rect passes as uniforms, so
      * rects with different parameters can still share a draw call.
      */
-    public static final VertexFormatElement SDF_FILL_COLOR = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 4);
-    public static final VertexFormatElement SDF_BORDER_COLOR = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 4);
-    public static final VertexFormatElement SDF_RADIUS = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 4);
-    public static final VertexFormatElement SDF_SHAPE = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.GENERIC, 3);
+    public static final VertexFormatElement SDF_FILL_COLOR = new VertexFormatElement(0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.UV, 4);
+    public static final VertexFormatElement SDF_BORDER_COLOR = new VertexFormatElement(1, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.UV, 4);
+    public static final VertexFormatElement SDF_RADIUS = new VertexFormatElement(2, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.UV, 4);
+    public static final VertexFormatElement SDF_SHAPE = new VertexFormatElement(3, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.UV, 3);
+    public static final VertexFormatElement SPRITE_WRAP_MODE_ELEMENT = new VertexFormatElement(4, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.UV, 1);
 
     /**
      * Position, the position relative to the rect's center, then the {@code SDF_*} elements.
      */
-    public static final VertexFormat SDF_RECT_VERTEX_FORMAT = VertexFormat.builder()
-            .add("Position", POSITION)
-            .add("LocalPos", VertexFormatElement.UV0)
-            .add("FillColor", SDF_FILL_COLOR)
-            .add("BorderColor", SDF_BORDER_COLOR)
-            .add("Radius", SDF_RADIUS)
-            .add("Shape", SDF_SHAPE)
-            .build();
+    public static final VertexFormat SDF_RECT_VERTEX_FORMAT = new VertexFormat(ImmutableMap.<String, VertexFormatElement>builder()
+            .put("Position", DefaultVertexFormat.ELEMENT_POSITION)
+            .put("LocalPos", DefaultVertexFormat.ELEMENT_UV0)
+            .put("FillColor", SDF_FILL_COLOR)
+            .put("BorderColor", SDF_BORDER_COLOR)
+            .put("Radius", SDF_RADIUS)
+            .put("Shape", SDF_SHAPE)
+            .build());
 
     /**
      * Per-vertex parameters of {@link LDLibRenderTypes#spriteWrap}: the sprite's UV bounds (u start, v start, u end,
@@ -153,18 +183,18 @@ public class LDLibShaders {
      * type and size, since all mods share a budget of 32 element ids.
      */
     public static final VertexFormatElement SPRITE_UV_BOUNDS = SDF_RADIUS;
-    public static final VertexFormatElement SPRITE_WRAP_MODE = AA;
+    public static final VertexFormatElement SPRITE_WRAP_MODE = SPRITE_WRAP_MODE_ELEMENT;
 
     /**
      * {@link DefaultVertexFormat#POSITION_TEX_COLOR} followed by the {@code SPRITE_*} elements.
      */
-    public static final VertexFormat SPRITE_WRAP_VERTEX_FORMAT = VertexFormat.builder()
-            .add("Position", POSITION)
-            .add("UV0", VertexFormatElement.UV0)
-            .add("Color", VertexFormatElement.COLOR)
-            .add("UVBounds", SPRITE_UV_BOUNDS)
-            .add("WrapMode", SPRITE_WRAP_MODE)
-            .build();
+    public static final VertexFormat SPRITE_WRAP_VERTEX_FORMAT = new VertexFormat(ImmutableMap.<String, VertexFormatElement>builder()
+            .put("Position", DefaultVertexFormat.ELEMENT_POSITION)
+            .put("UV0", DefaultVertexFormat.ELEMENT_UV0)
+            .put("Color", DefaultVertexFormat.ELEMENT_COLOR)
+            .put("UVBounds", SPRITE_UV_BOUNDS)
+            .put("WrapMode", SPRITE_WRAP_MODE)
+            .build());
 
     public static void registerShaders(RegisterShadersEvent registerShadersEvent) {
 		var resourceProvider = registerShadersEvent.getResourceProvider();

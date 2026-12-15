@@ -4,11 +4,7 @@ import com.lowdragmc.lowdraglib2.client.shader.LDLibRenderTypes;
 import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix4f;
 
@@ -137,7 +133,8 @@ final class LegacySpriteTexture extends SpriteTexture {
 
                 RenderSystem.setShader(LDLibShaders::getSpriteBlitShader);
                 RenderSystem.setShaderTexture(0, getImageLocation());
-                var buffer2 = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+                var buffer2 = Tesselator.getInstance().getBuilder();
+                buffer2.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
                 var shader = LDLibShaders.getSpriteBlitShader();
                 shader.safeGetUniform("UVBounds").set(uCenterStart, vCenterStart, uCenterEnd, vCenterEnd);
                 shader.safeGetUniform("WrapMode").set(wrapMode.ordinal());
@@ -147,10 +144,7 @@ final class LegacySpriteTexture extends SpriteTexture {
                 drawQuad(buffer2, matrix, x + borderLeft, y + borderTop, centerWidth, centerHeight,
                         uCenterStart, vCenterStart, u1, v1, color);
 
-                var bufferData = buffer2.build();
-                if (bufferData != null) {
-                    BufferUploader.drawWithShader(bufferData);
-                }
+                BufferUploader.drawWithShader(buffer2.end());
             }
         }
     }
@@ -162,9 +156,9 @@ final class LegacySpriteTexture extends SpriteTexture {
         float b = (color & 255) / 255.0F;
         float a = (color >> 24 & 255) / 255.0F;
 
-        buffer.addVertex(matrix, x, y + h, 0).setUv(u1, v2).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x + w, y + h, 0).setUv(u2, v2).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x + w, y, 0).setUv(u2, v1).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x, y, 0).setUv(u1, v1).setColor(r, g, b, a);
+        buffer.vertex(matrix, x, y + h, 0).uv(u1, v2).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + w, y + h, 0).uv(u2, v2).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + w, y, 0).uv(u2, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x, y, 0).uv(u1, v1).color(r, g, b, a).endVertex();
     }
 }
