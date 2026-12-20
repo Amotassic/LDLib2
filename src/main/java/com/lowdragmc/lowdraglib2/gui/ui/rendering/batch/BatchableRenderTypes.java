@@ -5,9 +5,9 @@ import com.lowdragmc.lowdraglib2.core.mixins.accessor.CompositeStateAccessor;
 import com.lowdragmc.lowdraglib2.core.mixins.accessor.EmptyTextureStateShardAccessor;
 import com.lowdragmc.lowdraglib2.core.mixins.accessor.RenderStateShardAccessor;
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.NeoForgeRenderTypes;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.ForgeRenderTypes;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
@@ -81,10 +81,10 @@ public final class BatchableRenderTypes {
         return type == RenderType.text(location) || type == RenderType.textIntensity(location)
                 || type == RenderType.textPolygonOffset(location) || type == RenderType.textIntensityPolygonOffset(location)
                 || type == RenderType.textSeeThrough(location) || type == RenderType.textIntensitySeeThrough(location)
-                || type == NeoForgeRenderTypes.getText(location) || type == NeoForgeRenderTypes.getTextIntensity(location)
-                || type == NeoForgeRenderTypes.getTextPolygonOffset(location)
-                || type == NeoForgeRenderTypes.getTextIntensityPolygonOffset(location)
-                || type == NeoForgeRenderTypes.getTextSeeThrough(location)
-                || type == NeoForgeRenderTypes.getTextIntensitySeeThrough(location);
+                || type == ForgeRenderTypes.getText(location) || type == ForgeRenderTypes.getTextIntensity(location)
+                || type == ForgeRenderTypes.getTextPolygonOffset(location)
+                || type == ForgeRenderTypes.getTextIntensityPolygonOffset(location)
+                || type == ForgeRenderTypes.getTextSeeThrough(location)
+                || type == ForgeRenderTypes.getTextIntensitySeeThrough(location);
     }
 }

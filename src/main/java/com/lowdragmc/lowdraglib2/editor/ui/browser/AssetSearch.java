@@ -52,7 +52,12 @@ public final class AssetSearch {
         this.resourceExtensions = List.copyOf(resourceExtensions);
         this.limit = limit;
         this.lister = lister;
-        this.thread = async ? Thread.ofVirtual().name("ldlib2-asset-search").start(this::run) : null;
+        if (async) {
+            Thread t = new Thread(this::run, "ldlib2-asset-search");
+            t.setDaemon(true);
+            t.start();
+            this.thread = t;
+        } else this.thread = null;
     }
 
     /**

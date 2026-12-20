@@ -3,17 +3,16 @@ package com.lowdragmc.lowdraglib2.gui.texture;
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.client.shader.LDLibRenderTypes;
 import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
+import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigColor;
 import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigNumber;
 import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigSetter;
 import com.lowdragmc.lowdraglib2.configurator.annotation.Configurable;
-import com.lowdragmc.lowdraglib2.configurator.annotation.ConfigColor;
 import com.lowdragmc.lowdraglib2.configurator.ui.Configurator;
 import com.lowdragmc.lowdraglib2.configurator.ui.ConfiguratorGroup;
-import com.lowdragmc.lowdraglib2.core.mixins.accessor.BufferBuilderAccessor;
 import com.lowdragmc.lowdraglib2.gui.ui.Style;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StyleOrigin;
 import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.Sprites;
 import com.lowdragmc.lowdraglib2.gui.util.DrawerHelper;
@@ -22,8 +21,10 @@ import com.lowdragmc.lowdraglib2.math.Position;
 import com.lowdragmc.lowdraglib2.math.Size;
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegisterClient;
 import com.lowdragmc.lowdraglib2.utils.ColorUtils;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.BufferVertexConsumer;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import dev.latvian.mods.rhino.util.RemapForJS;
 import dev.vfyjxf.taffy.style.AlignItems;
@@ -33,12 +34,10 @@ import lombok.experimental.Accessors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import org.joml.Matrix4f;
-
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.system.MemoryUtil;
+import org.joml.Matrix4f;
 
 @KJSBindings
 @LDLRegisterClient(name = "sprite_texture", registry = "ldlib2:gui_texture")
@@ -86,7 +85,7 @@ public class SpriteTexture extends TransformTexture {
 
     @HideFromJS
     public static SpriteTexture of(String imageLocation) {
-        return of(ResourceLocation.parse(imageLocation));
+        return of(new ResourceLocation(imageLocation));
     }
 
     @RemapForJS("of")
@@ -179,10 +178,31 @@ public class SpriteTexture extends TransformTexture {
     @OnlyIn(Dist.CLIENT)
     public Size getImageSize() {
         if (imageSizeCache == null) {
+            var minecraft = Minecraft.getInstance();
             try {
-                imageSizeCache = Minecraft.getInstance().getTextureManager().getTexture(imageLocation) instanceof ITextureSize textureSize ?
-                        Size.of(textureSize.ldlib2$getImageWidth(), textureSize.ldlib2$getImageHeight()) : Size.of(1, 1);
-            } catch (Exception e) {
+                if (minecraft.getTextureManager().getTexture(imageLocation) instanceof ITextureSize textureSize) {
+                    int width = textureSize.ldlib2$getImageWidth();
+                    int height = textureSize.ldlib2$getImageHeight();
+                    if (width > 0 && height > 0) {
+                        imageSizeCache = Size.of(width, height);
+                    }
+                }
+            } catch (Exception ignored) {
+                // Fall through to the resource-reader path below.
+            }
+            if (imageSizeCache == null) {
+                try {
+                    var resource = minecraft.getResourceManager().getResource(imageLocation);
+                    if (resource.isPresent()) {
+                        try (var stream = resource.get().open(); var image = NativeImage.read(stream)) {
+                            imageSizeCache = Size.of(image.getWidth(), image.getHeight());
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Use a non-zero fallback so UV math stays finite for missing resources.
+                }
+            }
+            if (imageSizeCache == null || imageSizeCache.getWidth() <= 0 || imageSizeCache.getHeight() <= 0) {
                 imageSizeCache = Size.of(1, 1);
             }
         }
@@ -319,10 +339,10 @@ public class SpriteTexture extends TransformTexture {
         float b = (color & 255) / 255.0F;
         float a = (color >> 24 & 255) / 255.0F;
 
-        buffer.addVertex(matrix, x, y + h, 0).setUv(u1, v2).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x + w, y + h, 0).setUv(u2, v2).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x + w, y, 0).setUv(u2, v1).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x, y, 0).setUv(u1, v1).setColor(r, g, b, a);
+        buffer.vertex(matrix, x, y + h, 0).uv(u1, v2).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + w, y + h, 0).uv(u2, v2).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x + w, y, 0).uv(u2, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x, y, 0).uv(u1, v1).color(r, g, b, a).endVertex();
     }
 
     @OnlyIn(Dist.CLIENT)
@@ -336,28 +356,23 @@ public class SpriteTexture extends TransformTexture {
         float a = (color >> 24 & 255) / 255.0F;
         float mode = wrapMode.ordinal();
 
-        buffer.addVertex(matrix, x, y + h, 0).setUv(u1, v2).setColor(r, g, b, a);
-        putWrap(buffer, boundsU1, boundsV1, boundsU2, boundsV2, mode);
-        buffer.addVertex(matrix, x + w, y + h, 0).setUv(u2, v2).setColor(r, g, b, a);
-        putWrap(buffer, boundsU1, boundsV1, boundsU2, boundsV2, mode);
-        buffer.addVertex(matrix, x + w, y, 0).setUv(u2, v1).setColor(r, g, b, a);
-        putWrap(buffer, boundsU1, boundsV1, boundsU2, boundsV2, mode);
-        buffer.addVertex(matrix, x, y, 0).setUv(u1, v1).setColor(r, g, b, a);
-        putWrap(buffer, boundsU1, boundsV1, boundsU2, boundsV2, mode);
+        drawWrapVertex(buffer, matrix, x, y + h, u1, v2, r, g, b, a, boundsU1, boundsV1, boundsU2, boundsV2, mode);
+        drawWrapVertex(buffer, matrix, x + w, y + h, u2, v2, r, g, b, a, boundsU1, boundsV1, boundsU2, boundsV2, mode);
+        drawWrapVertex(buffer, matrix, x + w, y, u2, v1, r, g, b, a, boundsU1, boundsV1, boundsU2, boundsV2, mode);
+        drawWrapVertex(buffer, matrix, x, y, u1, v1, r, g, b, a, boundsU1, boundsV1, boundsU2, boundsV2, mode);
     }
 
     @OnlyIn(Dist.CLIENT)
-    private static void putWrap(VertexConsumer buffer, float u1, float v1, float u2, float v2, float mode) {
-        if (!(buffer instanceof BufferBuilderAccessor accessor)) return;
-        long p = accessor.invokeBeginElement(LDLibShaders.SPRITE_UV_BOUNDS);
-        if (p != -1L) {
-            MemoryUtil.memPutFloat(p, u1);
-            MemoryUtil.memPutFloat(p + 4L, v1);
-            MemoryUtil.memPutFloat(p + 8L, u2);
-            MemoryUtil.memPutFloat(p + 12L, v2);
+    private static void drawWrapVertex(VertexConsumer buffer, Matrix4f matrix,
+                                       float x, float y, float u, float v,
+                                       float r, float g, float b, float a,
+                                       float boundsU1, float boundsV1, float boundsU2, float boundsV2,
+                                       float mode) {
+        buffer.vertex(matrix, x, y, 0).uv(u, v).color(r, g, b, a);
+        if (buffer instanceof BufferVertexConsumer vertexConsumer) {
+            LDLibShaders.writeExtraUvFloats(vertexConsumer, boundsU1, boundsV1, boundsU2, boundsV2, mode);
         }
-        p = accessor.invokeBeginElement(LDLibShaders.SPRITE_WRAP_MODE);
-        if (p != -1L) MemoryUtil.memPutFloat(p, mode);
+        buffer.endVertex();
     }
 
     @Override

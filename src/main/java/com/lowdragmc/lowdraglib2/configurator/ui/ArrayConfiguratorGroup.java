@@ -5,20 +5,23 @@ import com.lowdragmc.lowdraglib2.gui.ColorPattern;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StyleOrigin;
 import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.Sprites;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.TaffyDimension;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import net.minecraft.MethodsReturnNonnullByDefault;
-import org.appliedenergistics.yoga.YogaEdge;
-
 import org.jetbrains.annotations.Nullable;
+
 import javax.annotation.ParametersAreNonnullByDefault;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.*;
@@ -46,9 +49,32 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
     @FunctionalInterface
     public interface IAddDefault<T> extends Supplier<T> { }
 
+    /**
+     * Spells one item as one line of the {@link #expandButton bulk editor}, and a line back as an
+     * item. Set with {@link #setLineCodec(LineCodec)}; without one the button stays hidden, because
+     * only whoever owns the element type knows how to write an item as plain text.
+     */
+    public interface LineCodec<T> {
+        default String toLine(T value) {return String.valueOf(value);}
+
+        T fromLine(String line);
+    }
+
+    public static final LineCodec<String> STRING_LINES = line -> line;
+
+    private static final float BULK_EDITOR_WIDTH = 420;
+    private static final float BULK_EDITOR_HEIGHT = 240;
+
     public final UIElement buttonGroup;
     public final Button addButton;
     public final Button removeButton;
+    /**
+     * Opens the {@link #openBulkEditor() bulk editor}, in front of the add/remove buttons. Only shown
+     * when a {@link LineCodec} is set, i.e. when the items can be written as lines of text.
+     */
+    public final Button expandButton;
+    @Nullable
+    protected LineCodec<T> lineCodec;
     public final Supplier<List<T>> source;
     public final IConfiguratorProvider<T> configuratorProvider;
     protected IAddDefault<T> addDefault;
@@ -75,11 +101,13 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
         this.buttonGroup = new UIElement();
         this.addButton = new Button();
         this.removeButton = new Button();
+        this.expandButton = new Button();
 
         this.configuratorProvider = configuratorProvider;
         this.source = source;
         this.forceUpdate = forceUpdate;
-        for (T object : source.get()) {
+        var items = source.get();
+        for (T object : items) {
             addConfigurators(new ItemConfigurator(object, configuratorProvider));
         }
 
@@ -103,7 +131,17 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
         }).setActive(false);
         removeButton.setDisplay(false);
 
-        addChild(buttonGroup.addChildren(addButton, removeButton));
+        expandButton.setOnClick(this::onExpand)
+                .setText("<>")
+                .textStyle(textStyle -> textStyle.textShadow(false))
+                .layout(layout -> {
+                    layout.width(16);
+                    layout.height(12);
+                })
+                .style(style -> style.tooltips("ldlib.gui.editor.tips.edit_as_text"))
+                .setDisplay(false);
+
+        addChild(buttonGroup.addChildren(expandButton, addButton, removeButton));
     }
 
     @Override
@@ -116,8 +154,9 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
                     .collect(Collectors.toList());
             // remove overflow
             while (items.size() > current.size()) {
-                removeConfigurator(items.getLast());
-                if (selected == items.removeLast()) {
+                var last = items.remove(items.size() - 1);
+                removeConfigurator(last);
+                if (selected == last) {
                     setSelected(null);
                 }
             }
@@ -186,6 +225,7 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
     public ArrayConfiguratorGroup<T> setCanAdd(boolean canAdd) {
         this.canAdd = canAdd;
         addButton.setDisplay((addDefault != null && canAdd));
+        expandButton.setDisplay(lineCodec != null && canAdd);
         return this;
     }
 
@@ -201,6 +241,43 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
     public ArrayConfiguratorGroup<T> setCanReorder(boolean canReorder) {
         this.canReorder = canReorder;
         return this;
+    }
+
+    public ArrayConfiguratorGroup<T> setLineCodec(@Nullable LineCodec<T> lineCodec) {
+        this.lineCodec = lineCodec;
+        expandButton.setDisplay(lineCodec != null && canAdd);
+        return this;
+    }
+
+    @SuppressWarnings("unchecked")
+    public ArrayConfiguratorGroup<T> setStringLineCodec() {
+        return setLineCodec((LineCodec<T>) STRING_LINES);
+    }
+
+    public List<T> getItems() {
+        return configurators.stream()
+                .filter(ItemConfigurator.class::isInstance)
+                .map(ItemConfigurator.class::cast)
+                .map(item -> (T) item.object)
+                .toList();
+    }
+
+    /**
+     * Replaces the whole list at once, the way the bulk editor applies its text: every row is
+     * rebuilt from {@code items} and the result is written back through {@link #notifyListUpdate()}.
+     */
+    public void setItems(List<T> items) {
+        if (items.equals(getItems())) return;
+        setSelected(null);
+        for (var configurator : new ArrayList<>(configurators)) {
+            if (ItemConfigurator.class.isInstance(configurator)) {
+                removeConfigurator(configurator);
+            }
+        }
+        for (var item : items) {
+            addConfigurator(new ItemConfigurator(item, configuratorProvider));
+        }
+        notifyListUpdate();
     }
 
     @Override
@@ -227,13 +304,55 @@ public class ArrayConfiguratorGroup<T> extends ConfiguratorGroup {
     private void updateList() {
         if (onUpdate != null) {
             var update = onUpdate;
-            List<T> list = configurators.stream()
-                    .filter(ItemConfigurator.class::isInstance)
-                    .map(ItemConfigurator.class::cast)
-                    .map(c -> (T) c.object)
-                    .toList();
+            var list = getItems();
             write(() -> update.accept(list));
         }
+    }
+
+    protected void onExpand(UIEvent event) {
+        openBulkEditor();
+    }
+
+    public void openBulkEditor() {
+        var codec = lineCodec;
+        var mui = getModularUI();
+        if (codec == null || mui == null) return;
+
+        var textArea = new TextArea();
+        textArea.setLines(getItems().stream().map(codec::toLine).toList());
+        textArea.layout(layout -> {
+            layout.widthPercent(100);
+            layout.height(BULK_EDITOR_HEIGHT);
+        });
+
+        var dialog = new Dialog();
+        var title = getLabel().getString();
+        dialog.setTitle(title.isEmpty() ? "ldlib.gui.editor.tips.edit_as_text" : title);
+        // wide enough for a command per line; the dialog adds its own padding around the content
+        dialog.width(TaffyDimension.length(BULK_EDITOR_WIDTH + 8));
+        dialog.addContent(textArea);
+        dialog.addButton(new Button()
+                .setOnClick(e -> {
+                    applyBulkEditor(textArea.getValue());
+                    dialog.close();
+                })
+                .setText("ldlib.gui.tips.confirm")
+                .addClass("__confirm-button__"));
+        dialog.addButton(new Button()
+                .setOnClick(e -> dialog.close())
+                .setText("ldlib.gui.tips.cancel"));
+        dialog.show(mui);
+        textArea.focus();
+    }
+
+    public void applyBulkEditor(String[] lines) {
+        var codec = lineCodec;
+        if (codec == null) return;
+        var items = new ArrayList<T>(lines.length);
+        for (var line : lines) {
+            items.add(codec.fromLine(line));
+        }
+        setItems(items);
     }
 
     public void setSelected(@Nullable ItemConfigurator selected) {

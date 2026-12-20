@@ -4,17 +4,14 @@ import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.utils.ResourceHelper;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,7 +19,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /** The pack tier tries packs in vanilla's order: a pack placed over another (a resource pack over a mod) wins. */
 @GameTestHolder(LDLib2.MOD_ID)
@@ -31,7 +27,7 @@ public class PackOrderTest {
     @GameTest(template = "empty")
     @PrefixGameTestTemplate(false)
     public static void theTopmostPackWins(GameTestHelper helper) {
-        var location = ResourceLocation.fromNamespaceAndPath("ldlib2_pack_order", "sample.txt");
+        var location = new ResourceLocation("ldlib2_pack_order", "sample.txt");
         Path low = null, high = null;
         try {
             low = packFolder("low", location);
@@ -74,7 +70,7 @@ public class PackOrderTest {
     }
 
     private static PackResources pack(String id, Path root) {
-        return new PathPackResources(new PackLocationInfo(id, Component.literal(id), PackSource.DEFAULT, Optional.empty()), root);
+        return new PathPackResources(id, root, false);
     }
 
     private static String read(byte[] bytes) {

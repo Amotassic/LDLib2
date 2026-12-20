@@ -61,8 +61,8 @@ final class LegacySdfRectTexture extends TransformTexture {
         var mat = pose.last().pose();
 
         var modelView = RenderSystem.getModelViewStack();
-        modelView.pushMatrix();
-        modelView.mul(mat);
+        modelView.pushPose();
+        modelView.mulPoseMatrix(mat);
         RenderSystem.applyModelViewMatrix();
 
         RenderSystem.enableBlend();
@@ -84,17 +84,18 @@ final class LegacySdfRectTexture extends TransformTexture {
             shader.safeGetUniform("BorderColor").set(borderVec);
         }
 
-        var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        var buffer = Tesselator.getInstance().getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         var quadHalfWidth = halfWidth + AA_MARGIN;
         var quadHalfHeight = halfHeight + AA_MARGIN;
-        buffer.addVertex(-quadHalfWidth, quadHalfHeight, 0);
-        buffer.addVertex(quadHalfWidth, quadHalfHeight, 0);
-        buffer.addVertex(quadHalfWidth, -quadHalfHeight, 0);
-        buffer.addVertex(-quadHalfWidth, -quadHalfHeight, 0);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        buffer.vertex(-quadHalfWidth, quadHalfHeight, 0).endVertex();
+        buffer.vertex(quadHalfWidth, quadHalfHeight, 0).endVertex();
+        buffer.vertex(quadHalfWidth, -quadHalfHeight, 0).endVertex();
+        buffer.vertex(-quadHalfWidth, -quadHalfHeight, 0).endVertex();
+        BufferUploader.drawWithShader(buffer.end());
         RenderSystem.defaultBlendFunc();
 
-        modelView.popMatrix();
+        modelView.popPose();
         RenderSystem.applyModelViewMatrix();
         pose.popPose();
     }

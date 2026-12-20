@@ -2,8 +2,8 @@ package com.lowdragmc.lowdraglib2.gui.ui.rendering.batch;
 
 import com.lowdragmc.lowdraglib2.client.shader.LDLibRenderTypes;
 import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormatElement;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
@@ -41,8 +41,9 @@ public final class SdfRectBounds {
         int vertexCount = draw.vertexCount();
         if (!draw.isAffine() || draw.mode() != VertexFormat.Mode.QUADS || vertexCount % 4 != 0) return false;
         var format = draw.format();
-        if (!format.contains(VertexFormatElement.UV0) || !format.contains(LDLibShaders.SDF_RADIUS)
-                || !format.contains(LDLibShaders.SDF_SHAPE)) {
+        if (!UIDrawBatcher.hasElement(format, DefaultVertexFormat.ELEMENT_UV0)
+                || !UIDrawBatcher.hasElement(format, LDLibShaders.SDF_RADIUS)
+                || !UIDrawBatcher.hasElement(format, LDLibShaders.SDF_SHAPE)) {
             return false;
         }
         var m = draw.toWindow();
@@ -65,13 +66,13 @@ public final class SdfRectBounds {
                         || draw.getFloat(v, LDLibShaders.SDF_SHAPE, 2) != border) {
                     return false;
                 }
-                float x = draw.getFloat(v, VertexFormatElement.POSITION, 0);
-                float y = draw.getFloat(v, VertexFormatElement.POSITION, 1);
-                float z = draw.getFloat(v, VertexFormatElement.POSITION, 2);
+                float x = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 0);
+                float y = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 1);
+                float z = draw.getFloat(v, DefaultVertexFormat.ELEMENT_POSITION, 2);
                 quadWindow[2 * k] = m.m00() * x + m.m10() * y + m.m20() * z + m.m30();
                 quadWindow[2 * k + 1] = m.m01() * x + m.m11() * y + m.m21() * z + m.m31();
-                quadLocal[2 * k] = draw.getFloat(v, VertexFormatElement.UV0, 0);
-                quadLocal[2 * k + 1] = draw.getFloat(v, VertexFormatElement.UV0, 1);
+                quadLocal[2 * k] = draw.getFloat(v, DefaultVertexFormat.ELEMENT_UV0, 0);
+                quadLocal[2 * k + 1] = draw.getFloat(v, DefaultVertexFormat.ELEMENT_UV0, 1);
             }
             if (!quad(quadWindow, quadLocal, halfW, halfH, quadBounds)) return false;
             minX = Math.min(minX, quadBounds[0]);

@@ -6,7 +6,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev'
+    id 'net.neoforged.moddev.legacyforge'
     id 'org.jetbrains.kotlin.jvm'
     // Must match the kotlin.jvm version the root project pins.
     id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
@@ -14,10 +14,6 @@ plugins {
 
 version = compose_version
 group = maven_group
-
-// This module joins the core's runs (see "Dev runs") instead of getting NeoGradle's default ones, which
-// would launch it without the core. Must be set before the NeoForge dependency is declared.
-subsystems.conventions.runs.shouldDefaultRunsBeCreated = false
 
 repositories {
     maven {
@@ -30,7 +26,7 @@ repositories {
     }
 }
 
-jarJar.enable()
+//jarJar.enable()
 
 configurations {
     // As in the core: compile dependency, api dependency of the publication, and Jar-in-Jar'd below.
@@ -43,18 +39,23 @@ base {
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
     withSourcesJar()
 }
 
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(17)
 }
 
 sourceSets.main.kotlin { srcDir("src/main/java") }
 
 // Compile against the same Minecraft as the core; the core applies it at runtime.
-minecraft.accessTransformers.file rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    accessTransformers.from rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
+}
 
 /**
  * Jar-in-Jar a library at exactly {@code ver} while advertising {@code [ver,)}, so NeoForge can still
@@ -70,11 +71,11 @@ void embed(String group, String name, String ver) {
 }
 
 dependencies {
-    // compileOnly: NeoGradle makes a separate Minecraft jar per project, and having this one on the dev
-    // run's class path next to the core's makes FML refuse to start ("Found multiple copies").
-    compileOnly "net.neoforged:neoforge:${neo_version}"
     // api: the composables take and return LDLib2 types.
     api rootProject
+    // The core exposes Taffy to its own source set but not to downstream projects; the composables
+    // use the same layout types, and the core's Jar-in-Jar provides them at runtime.
+    compileOnly "dev.vfyjxf:taffy:${taffy_version}"
 
     // The recomposition engine only; rendering is LDLib2's own element tree, so no compose.ui.
     libraries("org.jetbrains.compose.runtime:runtime-desktop:${compose_runtime_version}")
@@ -85,12 +86,14 @@ dependencies {
     embed('org.jetbrains.compose.runtime', 'runtime-saveable-desktop', compose_runtime_version)
     embed('androidx.annotation', 'annotation-jvm', androidx_annotation_version)
     embed('androidx.collection', 'collection-jvm', androidx_collection_version)
-    embed('org.jetbrains.kotlinx', 'atomicfu-jvm', atomicfu_version)
-    embed('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm', kotlinx_coroutines_version)
+    // KotlinForForge (a dependency of the core) already ships kotlinx-coroutines in its mod jar on
+    // 1.20.1. Embedding another copy would export the same packages from two modules and make the
+    // module layer fail to resolve at launch.
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.0'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'
     testImplementation 'org.junit.jupiter:junit-jupiter-params:5.10.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
 }
 
 test {
@@ -127,7 +130,7 @@ tasks.withType(ProcessResources).configureEach {
             "ldlib2_min_version": requiredCore,
     ]
     inputs.properties replaceProperties
-    filesMatching(['META-INF/neoforge.mods.toml']) {
+    filesMatching(['META-INF/mods.toml']) {
         expand replaceProperties
     }
 }
@@ -142,12 +145,18 @@ def composeSources = sourceSets.main
 def composeLibraries = configurations.libraries
 // providers, not hasProperty(): the latter also matches an extension named `compose`.
 if (providers.gradleProperty('compose').map { it != 'false' }.getOrElse(true)) {
-    rootProject.runs.configureEach {
-        modSource composeSources
-        dependencies {
-            runtime composeLibraries
+    rootProject.legacyForge.mods {
+        ldlib2_compose {
+            sourceSet composeSources
         }
     }
+    // KotlinForForge ships the Kotlin stdlib and kotlinx-coroutines inside its mod jar; adding
+    // another copy as a plain classpath jar makes the module layer resolve the same package from
+    // two modules. Keep them for compilation but let KFF provide them at run time.
+    rootProject.dependencies.add('additionalRuntimeClasspath', files(composeLibraries.filter {
+        !it.name.startsWith('kotlin-stdlib') && !it.name.startsWith('kotlinx-coroutines-')
+                && !it.name.startsWith('atomicfu-')
+    }))
 }
 
 // The publication depends on the core at this checkout's version; one older than ldlib2_min_version
@@ -159,6 +168,11 @@ tasks.withType(PublishToMavenRepository).configureEach {
                     "but this checkout's core is ${coreVersion}. Release the core first.")
         }
     }
+}
+
+configurations.matching { it.name == 'reobfApiElements' }.configureEach { extendsFrom configurations.api }
+configurations.matching { it.name == 'reobfRuntimeElements' }.configureEach {
+    extendsFrom configurations.api, configurations.implementation, configurations.runtimeOnly
 }
 
 publishing {

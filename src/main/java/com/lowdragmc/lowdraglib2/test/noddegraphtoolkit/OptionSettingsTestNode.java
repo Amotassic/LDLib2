@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.nodegraphtookit.model.node.definition.IPortDefi
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.ExtraCodecs;
 
 /** A node whose options change the settings of its port {@code p} while its type stays a string. */
 @NodeAttribute(name = "option_settings_test", group = "test", graphTypes = {TestGraph.class})
@@ -17,7 +18,7 @@ public class OptionSettingsTestNode extends Node {
     public static final String DEFAULTED = "defaulted";
     public static final String LIMITED = "limited";
     /** Reads and writes a string as a plain string does, but only up to three characters. */
-    public static final Codec<String> LIMITED_CODEC = Codec.STRING.validate(OptionSettingsTestNode::upToThree);
+    public static final Codec<String> LIMITED_CODEC = ExtraCodecs.validate(Codec.STRING, OptionSettingsTestNode::upToThree);
     public static final String READ_LIMITED = "read_limited";
     /** As {@link #LIMITED_CODEC}, but checking only what it reads: it writes anything. */
     public static final Codec<String> READ_LIMITED_CODEC = Codec.STRING.comapFlatMap(OptionSettingsTestNode::upToThree, s -> s);

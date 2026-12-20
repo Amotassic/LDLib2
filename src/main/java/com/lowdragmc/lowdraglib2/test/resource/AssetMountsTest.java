@@ -14,8 +14,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.io.File;
 import java.io.IOException;
@@ -46,7 +46,7 @@ public class AssetMountsTest {
 
             var path = new FilePath(reference);
             helper.assertTrue(sameFile(path.file, file), "Resolved to " + path.file + ", not " + file);
-            helper.assertTrue(ResourceLocation.fromNamespaceAndPath(namespace, "sub/sample.color.nbt")
+            helper.assertTrue(new ResourceLocation(namespace, "sub/sample.color.nbt")
                     .equals(path.getLocation()), "Located at " + path.getLocation());
             // the browser lists files spelled from its root, a saved reference may be absolute: all one reference
             helper.assertTrue(reference.equals(new FilePath(file).getPath()), "Spelled " + new FilePath(file).getPath());
@@ -190,9 +190,9 @@ public class AssetMountsTest {
 
             instance.addCustomProvider(byHand);
             instance.addCustomProvider(new FileResourceProvider<>(instance, full));
-            var data = instance.serializeNBT(Platform.getFrozenRegistry());
+            var data = instance.serializeNBT();
             var again = new ResourceInstance<>(ColorsResource.INSTANCE);
-            again.deserializeNBT(Platform.getFrozenRegistry(), data);
+            again.deserializeNBT(data);
             var folders = new HashSet<String>();
             for (var provider : again.getCustomProviders().getOrDefault(FileResourceProvider.TYPE, List.of())) {
                 if (provider instanceof FileResourceProvider<?> files
@@ -229,7 +229,7 @@ public class AssetMountsTest {
         var tag = new CompoundTag();
         tag.putString("type", "color");
         tag.put("data", IntTag.valueOf(value));
-        NbtIo.write(tag, file.toPath());
+        NbtIo.write(tag, file);
     }
 
     private static boolean sameFile(File a, File b) {

@@ -107,7 +107,7 @@ public class TypeConstant extends Constant {
                 tag.putString("type", constant.getTypeHandle().getIdentification());
             }
             if (!constant.isSerializationEnabled()) return tag;
-            var ops = provider.createSerializationContext(NbtOps.INSTANCE);
+            var ops = Platform.registryOps(NbtOps.INSTANCE, provider);
             if (constant.getValue() != null) {
                 encodeField(constant, ops, constant.getValue(), "value").ifPresent(t -> tag.put("value", t));
             }
@@ -208,7 +208,7 @@ public class TypeConstant extends Constant {
         if (!target.isSerializationEnabled() || !tag.contains("value")) return false;
         Optional<Object> decoded;
         try {
-            decoded = tryDecodeField(target, Platform.getFrozenRegistry().createSerializationContext(NbtOps.INSTANCE), tag.get("value"), "value", true);
+            decoded = tryDecodeField(target, Platform.registryOps(NbtOps.INSTANCE, Platform.getFrozenRegistry()), tag.get("value"), "value", true);
         } catch (Exception e) {
             decoded = Optional.empty();
         }
@@ -221,7 +221,7 @@ public class TypeConstant extends Constant {
     public static Object readValue(Constant constant, CompoundTag tag) {
         if (!tag.contains("value")) return null;
         try {
-            return tryDecodeField(constant, Platform.getFrozenRegistry().createSerializationContext(NbtOps.INSTANCE), tag.get("value"), "value", true).orElse(null);
+            return tryDecodeField(constant, Platform.registryOps(NbtOps.INSTANCE, Platform.getFrozenRegistry()), tag.get("value"), "value", true).orElse(null);
         } catch (Exception e) {
             return null;
         }
@@ -236,7 +236,7 @@ public class TypeConstant extends Constant {
     private static void decodeFieldsInto(Constant target, HolderLookup.Provider provider, CompoundTag tag) {
         DynamicOps<Tag> ops;
         try {
-            ops = provider.createSerializationContext(NbtOps.INSTANCE);
+            ops = Platform.registryOps(NbtOps.INSTANCE, provider);
         } catch (Exception e) {
             LDLib2.LOGGER.error("Could not build serialization context for constant decode", e);
             target.setDeserializeFailed(true);
@@ -294,7 +294,7 @@ public class TypeConstant extends Constant {
         try {
             var holder = new SyncValueHolder<>(fieldName, constant.getType(), value);
             var serialized = holder.ref.readPersisted(ops);
-            return serialized instanceof Tag nbtTag ? Optional.of(nbtTag) : Optional.empty();
+            return Optional.of(serialized);
         } catch (Exception e) {
             LDLib2.LOGGER.error("Failed to serialize constant {} of type {}", fieldName, safeTypeName(constant), e);
             return Optional.empty();
@@ -312,13 +312,13 @@ public class TypeConstant extends Constant {
         if (codec == null || value == null) return null;
         DynamicOps<Tag> ops;
         try {
-            ops = Platform.getFrozenRegistry().createSerializationContext(NbtOps.INSTANCE);
+            ops = Platform.registryOps(NbtOps.INSTANCE, Platform.getFrozenRegistry());
         } catch (Exception e) {
             return null;
         }
         try {
             return codec.encodeStart(ops, value).flatMap(tag -> codec.parse(ops, tag)).error()
-                    .map(DataResult.Error::message).orElse(null);
+                    .map(DataResult.PartialResult::message).orElse(null);
         } catch (Exception e) {
             return String.valueOf(e);
         }

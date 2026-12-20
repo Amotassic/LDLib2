@@ -9,8 +9,8 @@ import com.lowdragmc.lowdraglib2.utils.AssetFiles;
 import com.lowdragmc.lowdraglib2.utils.PackAssets;
 import lombok.Getter;
 import net.minecraft.nbt.NbtIo;
-
 import org.jetbrains.annotations.Nullable;
+
 import java.io.File;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -199,7 +199,7 @@ public class ProjectType {
      */
     public void saveProjectToFile(IProject project, File file) throws Exception {
         var fileData = project.serializeNBT(Platform.getFrozenRegistry());
-        NbtIo.write(fileData, file.toPath());
+        NbtIo.write(fileData, file);
     }
 
     /**

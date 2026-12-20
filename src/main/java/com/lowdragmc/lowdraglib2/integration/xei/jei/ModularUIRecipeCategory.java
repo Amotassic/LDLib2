@@ -47,10 +47,9 @@ public abstract class ModularUIRecipeCategory<T> implements IRecipeCategory<T> {
         for (var binding : cachedRecipeUI.get(recipe).bindings()) {
             var area = LDLibJEIPlugin.getAreaLocal(binding.element(), true);
             var tagLines = JEITagNameTooltip.resolve(binding);
-            builder.addSlot(binding.role())
+            builder.addSlot(binding.role(), area.getX(), area.getY())
                     .addTypedIngredients(binding.ingredients())
                     .setSlotName(binding.name())
-                    .setPosition(area.getX(), area.getY())
                     .addRichTooltipCallback((slot, tooltip) -> {
                         JEITagNameTooltip.append(binding, tagLines, slot, tooltip);
                         appendAdditionalTooltip(binding, tooltip);

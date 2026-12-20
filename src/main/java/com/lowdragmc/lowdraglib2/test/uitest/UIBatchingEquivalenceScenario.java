@@ -6,23 +6,14 @@ import com.lowdragmc.lowdraglib2.editor.ui.sceneeditor.SceneEditor;
 import com.lowdragmc.lowdraglib2.editor.ui.sceneeditor.sceneobject.utils.BlockModelObject;
 import com.lowdragmc.lowdraglib2.editor.ui.sceneeditor.sceneobject.utils.TransformGizmo;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
-import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SDFRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.*;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Transform2D;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.ColorSelector;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.ProgressBar;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Scene;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.*;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.UIRenderProfiler;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.UISurface;
+import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.GlStateBackup;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIBatching;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.batch.UIDrawBatcher;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
@@ -43,11 +34,7 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.blaze3d.vertex.*;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import dev.vfyjxf.taffy.style.TaffyPosition;
@@ -70,9 +57,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.neoforged.neoforge.client.GlStateBackup;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.opengl.GL11;
@@ -273,16 +260,16 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
 
     private static void checkVanillaText(TestContext ctx) {
         var types = new ArrayList<RenderType>();
-        var builder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS,
-                DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
+        var builder = Tesselator.getInstance().getBuilder();
+        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP);
         for (var mode : Font.DisplayMode.values()) {
             Minecraft.getInstance().font.drawInBatch("A生", 0, 0, 0xFFFFFFFF, false, new Matrix4f(), type -> {
                 types.add(type);
                 return builder;
             }, mode, 0, LightTexture.FULL_BRIGHT);
         }
-        var mesh = builder.build();
-        if (mesh != null) mesh.close();
+        var mesh = builder.endOrDiscardIfEmpty();
+        if (mesh != null) mesh.release();
         var refused = types.stream().filter(type -> !UIBatching.isBatchable(type))
                 .map(UIRenderProfiler::renderTypeName).distinct().toList();
         ctx.check("vanilla_text: every type Minecraft's font draws with is batchable",
@@ -825,10 +812,10 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
         return (graphics, mouseX, mouseY, x, y, width, height, partialTicks) -> {
             var pose = graphics.pose().last().pose();
             var buffer = graphics.bufferSource().getBuffer(type);
-            buffer.addVertex(pose, x, y + height, 0).setColor(color);
-            buffer.addVertex(pose, x + width, y + height, 0).setColor(color);
-            buffer.addVertex(pose, x + width, y, 0).setColor(color);
-            buffer.addVertex(pose, x, y, 0).setColor(color);
+            buffer.vertex(pose, x, y + height, 0).color(color).endVertex();
+            buffer.vertex(pose, x + width, y + height, 0).color(color).endVertex();
+            buffer.vertex(pose, x + width, y, 0).color(color).endVertex();
+            buffer.vertex(pose, x, y, 0).color(color).endVertex();
         };
     }
 
@@ -887,10 +874,10 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
         var type = LDLibRenderTypes.guiTexture(texture);
         var pose = graphics.pose().last().pose();
         var buffer = graphics.bufferSource().getBuffer(type);
-        buffer.addVertex(pose, x, y + height, 0).setUv(0, 1).setColor(-1);
-        buffer.addVertex(pose, x + width, y + height, 0).setUv(1, 1).setColor(-1);
-        buffer.addVertex(pose, x + width, y, 0).setUv(1, 0).setColor(-1);
-        buffer.addVertex(pose, x, y, 0).setUv(0, 0).setColor(-1);
+        buffer.vertex(pose, x, y + height, 0).uv(0, 1).color(-1).endVertex();
+        buffer.vertex(pose, x + width, y + height, 0).uv(1, 1).color(-1).endVertex();
+        buffer.vertex(pose, x + width, y, 0).uv(1, 0).color(-1).endVertex();
+        buffer.vertex(pose, x, y, 0).uv(0, 0).color(-1).endVertex();
         graphics.bufferSource().endBatch(type);
     }
 
@@ -966,13 +953,15 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
                     (float) Minecraft.getInstance().getWindow().getWidth() / Minecraft.getInstance().getWindow().getHeight(),
                     0.05f, 100f), VertexSorting.DISTANCE_TO_ORIGIN);
             var modelView = RenderSystem.getModelViewStack();
-            modelView.pushMatrix();
-            modelView.identity().translate(0, -0.5f, -4).rotateY(0.6f);
+            modelView.pushPose();
+            modelView.setIdentity();
+            modelView.translate(0, -0.5f, -4);
+            modelView.mulPose(new Quaternionf().rotateAxis(0.6f, new Vector3f(0, 1, 0)));
             RenderSystem.applyModelViewMatrix();
             try {
                 foreignScenePass(new Vector3f(0, 0, 0));
             } finally {
-                modelView.popMatrix();
+                modelView.popPose();
                 RenderSystem.applyModelViewMatrix();
                 RenderSystem.restoreProjectionMatrix();
             }
@@ -1044,7 +1033,7 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
             float[][] corners = {{x - 0.5f, y - 0.5f}, {x + 0.5f, y - 0.5f}, {x + 0.5f, y + 0.5f}, {x - 0.5f, y + 0.5f}};
             for (int i = 0; i < 4; i++) {
                 var c = corners[side == 0 ? i : 3 - i];
-                quad.addVertex(c[0], c[1], z).setColor(0.2f, 0.8f, 0.3f, 1f);
+                quad.vertex(c[0], c[1], z).color(0.2f, 0.8f, 0.3f, 1f).endVertex();
             }
         }
         buffers.endBatch(RenderType.gui());
@@ -1053,7 +1042,7 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
         for (int side = 0; side < 2; side++) {
             for (int i = 0; i < 3; i++) {
                 var c = tri[side == 0 ? i : 2 - i];
-                overlay.addVertex(c[0], c[1], z + 0.1f).setColor(1f, 0.5f, 0f, 0.8f);
+                overlay.vertex(c[0], c[1], z + 0.1f).color(1f, 0.5f, 0f, 0.8f).endVertex();
             }
         }
         buffers.endBatch(LDLibRenderTypes.positionColorNoDepth());
@@ -1179,28 +1168,29 @@ public class UIBatchingEquivalenceScenario implements UIScenario {
      */
     private static void foreignScenePass(Vector3f at) {
         recordedInScene |= UIDrawBatcher.isRecording();
-        GlStateManager._backupGlState(SCISSOR_PROBE);
+        SCISSOR_PROBE.capture();
         sceneScissor = "cached scissor " + SCISSOR_PROBE.scissorEnabled;
         var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         var overlay = buffers.getBuffer(LDLibRenderTypes.positionColorNoDepth());
         float x = at.x, y = at.y + 0.4f, z = at.z;
         // both windings, so culling keeps one of them whichever side the camera is on
-        overlay.addVertex(x - 0.7f, y, z).setColor(1f, 0.5f, 0f, 0.8f);
-        overlay.addVertex(x + 0.7f, y, z).setColor(1f, 0.5f, 0f, 0.8f);
-        overlay.addVertex(x, y + 0.9f, z).setColor(1f, 0.5f, 0f, 0.8f);
-        overlay.addVertex(x + 0.7f, y, z).setColor(1f, 0.5f, 0f, 0.8f);
-        overlay.addVertex(x - 0.7f, y, z).setColor(1f, 0.5f, 0f, 0.8f);
-        overlay.addVertex(x, y + 0.9f, z).setColor(1f, 0.5f, 0f, 0.8f);
+        overlay.vertex(x - 0.7f, y, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
+        overlay.vertex(x + 0.7f, y, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
+        overlay.vertex(x, y + 0.9f, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
+        overlay.vertex(x + 0.7f, y, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
+        overlay.vertex(x - 0.7f, y, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
+        overlay.vertex(x, y + 0.9f, z).color(1f, 0.5f, 0f, 0.8f).endVertex();
         buffers.endBatch(LDLibRenderTypes.positionColorNoDepth());
 
         GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_LINE);
         try {
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            var wire = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            wire.addVertex(x - 0.5f, y - 1.2f, z + 0.6f).setColor(0f, 1f, 1f, 1f);
-            wire.addVertex(x + 0.5f, y - 1.2f, z + 0.6f).setColor(0f, 1f, 1f, 1f);
-            wire.addVertex(x, y - 0.4f, z + 0.6f).setColor(0f, 1f, 1f, 1f);
-            BufferUploader.drawWithShader(wire.buildOrThrow());
+            var wire = Tesselator.getInstance().getBuilder();
+            wire.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+            wire.vertex(x - 0.5f, y - 1.2f, z + 0.6f).color(0f, 1f, 1f, 1f).endVertex();
+            wire.vertex(x + 0.5f, y - 1.2f, z + 0.6f).color(0f, 1f, 1f, 1f).endVertex();
+            wire.vertex(x, y - 0.4f, z + 0.6f).color(0f, 1f, 1f, 1f).endVertex();
+            BufferUploader.drawWithShader(wire.end());
         } finally {
             GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, GL11.GL_FILL);
         }

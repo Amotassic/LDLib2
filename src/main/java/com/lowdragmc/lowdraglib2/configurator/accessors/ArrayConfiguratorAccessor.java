@@ -101,6 +101,7 @@ public class ArrayConfiguratorAccessor implements IConfiguratorAccessor<Object> 
         }, provider, forceUpdate);
 
         arrayGroup.setAddDefault(addDefault);
+        if (childType == String.class) arrayGroup.setStringLineCodec();
         arrayGroup.setOnUpdate(list -> consumer.accept(toArray(list)));
         arrayGroup.setCanCollapse(canCollapse);
         if (configList != null) {

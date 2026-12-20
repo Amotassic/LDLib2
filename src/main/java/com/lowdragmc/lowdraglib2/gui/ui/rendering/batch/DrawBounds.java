@@ -1,8 +1,8 @@
 package com.lowdragmc.lowdraglib2.gui.ui.rendering.batch;
 
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * Tells the UI batcher which window pixels a draw of a batchable render type can change. Without one the batcher

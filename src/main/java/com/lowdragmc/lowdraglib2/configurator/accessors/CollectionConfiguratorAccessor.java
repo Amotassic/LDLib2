@@ -100,6 +100,7 @@ public class CollectionConfiguratorAccessor implements IConfiguratorAccessor<Col
         }, provider, forceUpdate);
 
         arrayGroup.setAddDefault(addDefault);
+        if (childType == String.class) arrayGroup.setStringLineCodec();
 
         arrayGroup.setOnUpdate(list -> consumer.accept(updateCollection(supplier.get(), list)));
         arrayGroup.setCanCollapse(canCollapse);

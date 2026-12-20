@@ -201,6 +201,7 @@
   "ldlib.gui.editor.tips.remove_item": "Remove item",
   "ldlib.gui.editor.tips.remove_tag": "Remove tag",
   "ldlib.gui.editor.tips.drag_item": "Reorder items by dragging",
+  "ldlib.gui.editor.tips.edit_as_text": "Edit the list as text, one item per line",
   "ldlib.gui.editor.tips.corner_size。0": "Set the border size of this texture.",
   "ldlib.gui.editor.tips.corner_size。1": "The border of this texture will not be affected by scaling.",
   "ldlib.gui.editor.tips.image_size": "The size of the image, (I know it\u0027s a kind of annoying, why not automatically read?)",

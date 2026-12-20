@@ -15,11 +15,7 @@ import com.lowdragmc.lowdraglib2.registry.RegistrationEnvironment;
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegisterClient;
 import com.lowdragmc.lowdraglib2.test.TestEditor;
 import com.lowdragmc.lowdraglib2.test.TestProject;
-import com.lowdragmc.lowdraglib2.uitest.ElementBounds;
-import com.lowdragmc.lowdraglib2.uitest.ScenarioBuilder;
-import com.lowdragmc.lowdraglib2.uitest.ScenarioOptions;
-import com.lowdragmc.lowdraglib2.uitest.TestContext;
-import com.lowdragmc.lowdraglib2.uitest.UIScenario;
+import com.lowdragmc.lowdraglib2.uitest.*;
 import com.lowdragmc.lowdraglib2.uitest.input.Keys;
 import com.lowdragmc.lowdraglib2.utils.AssetFiles;
 import com.lowdragmc.lowdraglib2.utils.PackAssets;
@@ -29,11 +25,7 @@ import org.lwjgl.glfw.GLFW;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
@@ -119,7 +111,7 @@ public class AssetBrowserPackedScenario implements UIScenario {
                                 && leaves(ctx, "ldlib.gui.editor.menu.rename").isEmpty()
                                 && leaves(ctx, "editor.assets.cut").isEmpty()
                                 && leaves(ctx, "ldlib.gui.editor.menu.remove").isEmpty())
-                .step("override it", ctx -> ContextMenus.click(ctx, leaves(ctx, "editor.assets.override").getFirst()))
+                .step("override it", ctx -> ContextMenus.click(ctx, leaves(ctx, "editor.assets.override").get(0)))
                 .waitUntil("the override is in the game folder", ctx -> shader().isFile())
                 .check("holding the mod's file", ctx -> holdsTheModsFile(shader(), "shaders/" + SHADER))
 
@@ -145,12 +137,12 @@ public class AssetBrowserPackedScenario implements UIScenario {
                         ctx -> cell(ctx, BUTTON) != null && isMarkedReadOnly(cell(ctx, BUTTON)))
                 .click("right-click one", ctx -> cell(ctx, BUTTON), Keys.MOUSE_RIGHT)
                 .waitUntil("its menu is up", ctx -> leaves(ctx, "editor.assets.override").size() == 1)
-                .step("override it", ctx -> ContextMenus.click(ctx, leaves(ctx, "editor.assets.override").getFirst()))
+                .step("override it", ctx -> ContextMenus.click(ctx, leaves(ctx, "editor.assets.override").get(0)))
                 .waitUntil("the override is in the game folder, not read-only",
                         ctx -> button().isFile() && cell(ctx, BUTTON) != null && !isMarkedReadOnly(cell(ctx, BUTTON)))
                 .click("right-click the override", ctx -> cell(ctx, BUTTON), Keys.MOUSE_RIGHT)
                 .waitUntil("its menu is up", ctx -> leaves(ctx, "ldlib.gui.editor.menu.rename").size() == 1)
-                .step("rename it", ctx -> ContextMenus.click(ctx, leaves(ctx, "ldlib.gui.editor.menu.rename").getFirst()))
+                .step("rename it", ctx -> ContextMenus.click(ctx, leaves(ctx, "ldlib.gui.editor.menu.rename").get(0)))
                 .waitUntil("the name field is open",
                         ctx -> ctx.query().withClass(ResourceProviderContainer.CLASS_RENAME_FIELD).count() == 1)
                 .step("to another name", ctx -> {

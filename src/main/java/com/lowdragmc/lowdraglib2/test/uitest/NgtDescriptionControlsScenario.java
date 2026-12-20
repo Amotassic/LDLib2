@@ -14,11 +14,7 @@ import com.lowdragmc.lowdraglib2.nodegraphtookit.gui.itemlibrary.ItemLibraryItem
 import com.lowdragmc.lowdraglib2.registry.RegistrationEnvironment;
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegisterClient;
 import com.lowdragmc.lowdraglib2.test.ui.TestGraphToolkit;
-import com.lowdragmc.lowdraglib2.uitest.ElementBounds;
-import com.lowdragmc.lowdraglib2.uitest.ScenarioBuilder;
-import com.lowdragmc.lowdraglib2.uitest.ScenarioOptions;
-import com.lowdragmc.lowdraglib2.uitest.TestContext;
-import com.lowdragmc.lowdraglib2.uitest.UIScenario;
+import com.lowdragmc.lowdraglib2.uitest.*;
 import com.lowdragmc.lowdraglib2.uitest.input.Keys;
 import org.jetbrains.annotations.Nullable;
 
@@ -75,7 +71,7 @@ public class NgtDescriptionControlsScenario implements UIScenario {
                 })
                 .check("the scroll range covers the drawn height", ctx -> {
                     var frame = zoomFrame(ctx);
-                    var content = frame.getChildren().getFirst();
+                    var content = frame.getChildren().get(0);
                     ctx.log("frame %.1f, content %.1f".formatted(frame.getSizeHeight(), content.getSizeHeight()));
                     return Math.abs(frame.getSizeHeight() - content.getSizeHeight() * 1.25f) < 0.5f;
                 })
@@ -120,7 +116,7 @@ public class NgtDescriptionControlsScenario implements UIScenario {
                     var frame = zoomFrame(ctx);
                     return lib.getDescriptionZoom() == 1
                             && Math.abs(ElementBounds.of(paragraph).width() - paragraph.getSizeWidth()) < 0.5f
-                            && Math.abs(frame.getSizeHeight() - frame.getChildren().getFirst().getSizeHeight()) < 0.5f
+                            && Math.abs(frame.getSizeHeight() - frame.getChildren().get(0).getSizeHeight()) < 0.5f
                             && !lib.descriptionZoomOut.isActive();
                 })
                 .step("aim at the description's outer edge", ctx -> {
@@ -234,11 +230,11 @@ public class NgtDescriptionControlsScenario implements UIScenario {
     }
 
     private static UIElement zoomFrame(TestContext ctx) {
-        return library(ctx).descriptionView.viewContainer.getChildren().getFirst();
+        return library(ctx).descriptionView.viewContainer.getChildren().get(0);
     }
 
     private static UIElement titleRow(TestContext ctx) {
-        return paragraph(ctx).getParent().getChildren().getFirst();
+        return paragraph(ctx).getParent().getChildren().get(0);
     }
 
     private static TextElement paragraph(TestContext ctx) {

@@ -2,17 +2,13 @@ package com.lowdragmc.lowdraglib2.uitest.input;
 
 import com.lowdragmc.lowdraglib2.core.mixins.accessor.MouseHandlerAccessor;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
-import com.lowdragmc.lowdraglib2.gui.ui.utils.CursorOverlay;
-import com.lowdragmc.lowdraglib2.gui.ui.utils.CursorState;
-import com.lowdragmc.lowdraglib2.gui.ui.utils.KeyState;
-import com.lowdragmc.lowdraglib2.gui.ui.utils.PrivateClipboard;
-import com.lowdragmc.lowdraglib2.gui.ui.utils.RawInputGate;
+import com.lowdragmc.lowdraglib2.gui.ui.utils.*;
 import com.lowdragmc.lowdraglib2.uitest.InputMode;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
